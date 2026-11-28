@@ -137,7 +137,7 @@ class _PresetPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Render settings',
+            'Output settings',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
             ),
@@ -290,7 +290,7 @@ class _PreviewPane extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${preset.ratio} • ${d.width}×${d.height} • ${preset.fps}fps',
+                  'Preset preview (not video)\n${preset.ratio} • ${d.width}×${d.height} • ${preset.fps}fps',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -417,8 +417,8 @@ class _ProgressCard extends ConsumerWidget {
               else
                 PsButton.primary(
                   label: state.phase == RenderPhase.done
-                      ? 'Render again'
-                      : 'Start render',
+                      ? 'Run demo again'
+                      : 'Run demo render',
                   icon: Icons.movie_filter_outlined,
                   expand: false,
                   onPressed: state.selectedProject == null
