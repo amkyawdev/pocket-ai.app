@@ -38,12 +38,37 @@ export 9:16 / 16:9 / 1:1 / 4:5 videos.
 | Get Started / Register / Login | `/auth/*` | Email auth (no phone) |
 | Dashboard | `/app/dashboard` | Recent projects, New Recap, quick actions, drawer |
 | Generate Recap | `/app/recap` | YouTube/TikTok URL, local upload, transcript; model + language; script |
+| **Automatic Movie Recap** | `/app/movie-recap` | Full movie recap engine (below) |
 | Editing Studio | `/app/editor` | Multi-track timeline, play/seek, trim/split/cut, undo/redo, filters, speed |
 | Subtitles | `/app/subtitles` | SRT/TXT import, cue editing, sync, AI translation, export |
 | Render | `/app/render` | Ratio/resolution/fps/speed presets, FFmpeg command preview |
 | API Keys & Recap Model | `/app/api-keys` | Provider keys, tests, model selection |
 | Settings | `/app/settings` | Theme, language, prompts, skill script, storage layout, privacy |
 | About / Admin / Docs | `/app/about` `/app/admin` `/app/docs` | Info, role-gated admin, in-app docs |
+
+## Automatic Movie Recap module
+
+A full movie→recap pipeline inside the app (drawer → Automatic Movie Recap):
+
+- **Recap Dashboard** — new projects, recent/saved/processing/exported states.
+- **Video Import** — local MP4/MOV/M4V/3GP import with on-device ISO-BMFF
+  metadata probing (duration, resolution, codec) and original placeholder
+  thumbnails; MKV/WebM/AVI import but honestly report unavailable metadata.
+- **AI Movie Analysis** — deterministic pacing-baseline scene timeline,
+  editable scene titles/selection; scene classification and character/object
+  recognition are reported as *unavailable* (no vision backend), never faked.
+- **Recap Script Generator** — transcript-driven narration via the configured
+  provider, or a clearly-labelled demo; editable per scene; regenerate.
+- **Voice & Audio Studio** — TTS adapter surface with honest "not configured"
+  states; speed/volume presets captured for the pipeline.
+- **Subtitle Studio** — script→cue generation, SRT export, animated styles.
+- **Motion Effects Library** — zoom/pan/speed/flash/grade/typography presets,
+  intensity/duration/keyframe controls recorded for the renderer.
+- **Automatic Editing Engine** — probe → analyze → script → subtitles →
+  effects → export with persisted jobs, progress, cancel and retry.
+
+Everything remote/uncertain is honest: demo runs are labelled, TTS/vision/real
+encoding are never claimed when unavailable, and no API secrets are embedded.
 
 ## Setup & build
 
@@ -68,6 +93,8 @@ flutter build apk --debug   # Android debug APK
 - `test/render_command_test.dart` — FFmpeg command construction, ratios,
   subtitle burn-in placement, speed.
 - `test/timeline_editor_test.dart` — clip add/remove/split/trim/move/filter.
+- `test/movie_recap_test.dart` — ISO-BMFF media metadata probing, scene
+  baseline mapping, job lifecycle (done/cancel/error/retry), project persistence.
 
 ## External setup
 

@@ -9,9 +9,11 @@ import '../core/storage/json_file_store.dart';
 import '../core/storage/settings_store.dart';
 import '../data/api_keys/api_key_repository.dart';
 import '../data/auth/auth_repository.dart';
+import '../data/movie_recap/movie_recap_repository.dart';
 import '../data/projects/project_repository.dart';
 import '../data/subtitles/subtitle_repository.dart';
 import '../features/api_keys/api_keys_controller.dart';
+import '../features/movie_recap/movie_recap_controller.dart';
 import '../features/recap/recap_controller.dart';
 import '../features/render/render_controller.dart';
 import '../features/subtitles/subtitles_controller.dart';
@@ -113,6 +115,17 @@ final apiKeysControllerProvider =
     StateNotifierProvider<ApiKeysController, ApiKeysState>(
       (ref) =>
           ApiKeysController(repository: ref.watch(apiKeyRepositoryProvider)),
+    );
+
+/// Automatic Movie Recap module controller.
+final movieRecapControllerProvider =
+    StateNotifierProvider<MovieRecapController, MovieRecapUiState>(
+      (ref) => MovieRecapController(
+        repository: MovieRecapRepository(ref.watch(jsonStoreProvider)),
+        recapService: ref.watch(recapServiceProvider),
+        subtitleRepository: ref.watch(subtitleRepositoryProvider),
+        locations: ref.watch(locationsProvider),
+      ),
     );
 
 // ---- Auth state -----------------------------------------------------------

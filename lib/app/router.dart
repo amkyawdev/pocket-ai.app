@@ -12,6 +12,14 @@ import '../features/api_keys/api_keys_screen.dart';
 import '../features/dashboard/main_scaffold.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/docs/docs_screen.dart';
+import '../features/movie_recap/auto_edit_engine_screen.dart';
+import '../features/movie_recap/motion_effects_screen.dart';
+import '../features/movie_recap/movie_analysis_screen.dart';
+import '../features/movie_recap/movie_recap_home_screen.dart';
+import '../features/movie_recap/movie_script_screen.dart';
+import '../features/movie_recap/movie_video_import_screen.dart';
+import '../features/movie_recap/subtitle_studio_screen.dart';
+import '../features/movie_recap/voice_audio_screen.dart';
 import '../features/editor/editor_screen.dart';
 import '../features/recap/generate_recap_screen.dart';
 import '../features/render/render_screen.dart';
@@ -30,6 +38,15 @@ abstract class GoRoutes {
 
   static const dashboard = '/app/dashboard';
   static const recap = '/app/recap';
+  static const movieRecap = '/app/movie-recap';
+  static const movieImport = '/app/movie-import';
+  static const movieAnalysis = '/app/movie-analysis';
+  static const movieScript = '/app/movie-script';
+  static const movieVoice = '/app/movie-voice';
+  static const movieSubtitles = '/app/movie-subtitles';
+  static const movieEffects = '/app/movie-effects';
+  static const movieAutoEngine = '/app/movie-autoengine';
+
   static const editor = '/app/editor';
   static const subtitles = '/app/subtitles';
   static const render = '/app/render';
@@ -95,6 +112,38 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: GoRoutes.recap,
             builder: (context, state) => const GenerateRecapScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.movieRecap,
+            builder: (context, state) => const MovieRecapHomeScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.movieImport,
+            builder: (context, state) => const MovieVideoImportScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.movieAnalysis,
+            builder: (context, state) => const MovieAnalysisScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.movieScript,
+            builder: (context, state) => const MovieScriptScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.movieVoice,
+            builder: (context, state) => const VoiceAudioScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.movieSubtitles,
+            builder: (context, state) => const SubtitleStudioScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.movieEffects,
+            builder: (context, state) => const MotionEffectsScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.movieAutoEngine,
+            builder: (context, state) => const AutoEditEngineScreen(),
           ),
           GoRoute(
             path: GoRoutes.editor,

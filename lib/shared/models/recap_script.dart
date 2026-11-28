@@ -18,6 +18,21 @@ class RecapScene {
   final int startMs;
   final int durationMs;
 
+  RecapScene copyWith({
+    String? title,
+    String? visuals,
+    String? narration,
+    String? subtitle,
+  }) => RecapScene(
+    index: index,
+    title: title ?? this.title,
+    visuals: visuals ?? this.visuals,
+    narration: narration ?? this.narration,
+    subtitle: subtitle ?? this.subtitle,
+    startMs: startMs,
+    durationMs: durationMs,
+  );
+
   Map<String, dynamic> toJson() => {
     'index': index,
     'title': title,
@@ -63,6 +78,22 @@ class RecapScript {
 
   int get totalDurationMs =>
       scenes.isEmpty ? 0 : (scenes.last.startMs + scenes.last.durationMs);
+
+  RecapScript copyWith({
+    String? title,
+    String? language,
+    List<RecapScene>? scenes,
+    String? modelId,
+    String? narration,
+  }) => RecapScript(
+    id: id,
+    title: title ?? this.title,
+    language: language ?? this.language,
+    scenes: scenes ?? this.scenes,
+    modelId: modelId ?? this.modelId,
+    narration: narration ?? this.narration,
+    generatedAt: generatedAt,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,

@@ -26,6 +26,14 @@ class MainScaffold extends ConsumerWidget {
     final title = switch (location) {
       GoRoutes.dashboard => 'Dashboard',
       GoRoutes.recap => 'Generate Recap',
+      GoRoutes.movieRecap => 'Automatic Movie Recap',
+      GoRoutes.movieImport => 'Video Import',
+      GoRoutes.movieAnalysis => 'Movie Analysis',
+      GoRoutes.movieScript => 'Recap Script Generator',
+      GoRoutes.movieVoice => 'Voice & Audio Studio',
+      GoRoutes.movieSubtitles => 'Subtitle Studio',
+      GoRoutes.movieEffects => 'Motion Effects Library',
+      GoRoutes.movieAutoEngine => 'Automatic Editing Engine',
       GoRoutes.editor => 'Editing Studio',
       GoRoutes.subtitles => 'Subtitles',
       GoRoutes.render => 'Render',
@@ -88,6 +96,12 @@ class _AppDrawer extends ConsumerWidget {
     final items = <(IconData, String, String)>[
       (Icons.dashboard_outlined, 'Dashboard', GoRoutes.dashboard),
       (Icons.auto_awesome_rounded, 'Generate Recap', GoRoutes.recap),
+      (Icons.theaters_outlined, 'Automatic Movie Recap', GoRoutes.movieRecap),
+      (
+        Icons.precision_manufacturing_outlined,
+        'Movie Auto Engine',
+        GoRoutes.movieAutoEngine,
+      ),
       (Icons.movie_creation_outlined, 'Manual Editing', GoRoutes.editor),
       (Icons.movie_filter_outlined, 'Render', GoRoutes.render),
       (Icons.subtitles_outlined, 'Subtitles', GoRoutes.subtitles),
