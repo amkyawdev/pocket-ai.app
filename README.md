@@ -1,121 +1,103 @@
-# Pocket Studio (pocket-ai.app)
+# Pocket Studio
 
-**Pocket Studio** is a premium, mobile-first AI video recap editing studio built
-with **Flutter**. It turns footage into cinematic recaps: generate recap
-scripts from transcripts, edit in a multi-track studio, manage subtitles, and
-export 9:16 / 16:9 / 1:1 / 4:5 videos.
+Pocket Studio is a Flutter application for creating video recaps, editing
+footage, and working with subtitles. The repository is Android-first and also
+contains iOS project files.
 
-> Status: **development build**. Android export and the experimental Media3
-> bridge require build and device testing; do not assume all features work.
+> **Development status:** The app, export paths, and experimental Media3
+> integration need build and device testing. Features described below reflect
+> the code structure, not a guarantee that every flow works end to end.
 
----
+## Features and current limitations
 
-## Highlights
-
-- **Flutter + Dart**, Android-first, structured for iOS.
-- **Feature-first modular architecture** (`lib/features/*`), Riverpod state,
-  `go_router` navigation.
-- **Material 3** with a custom cinematic identity: dark violet-navy surfaces
-  with electric blue, violet, magenta and pink accents, restrained
-  glassmorphism, soft gradient borders/glows — plus a **full light theme**.
-- **Email/password auth** (register + confirm, login, verification, forgot
-  password, account deletion). No phone/SMS.
-- **Secure secret vault** (Android Keystore / iOS Keychain) for API keys.
-  Keys are never logged or committed.
-- **Provider-specific AI adapters** — Gemini, Claude/Anthropic, MiniMax,
-  OpenAI, Groq — with connection tests and model catalogs. Not all are
-  OpenAI-compatible; each adapter implements its own wire format.
-- **On-device organized storage**: `media/`, `documents/`, `subtitles/`,
-  `scripts/`, `projects/`, `output/` (Android render goal: `Movies/pocketrecap`).
-- **FFmpeg render pipeline** behind `RenderService`; actual encoding depends on
-  device support and requires testing. An Android Media3 bridge is experimental.
-
-## Screens
-
-| Screen | Route | Description |
+| Area | Current implementation | Important limitation |
 | --- | --- | --- |
-| Get Started / Register / Login | `/auth/*` | Email auth (no phone) |
-| Dashboard | `/app/dashboard` | Recent projects, New Recap, quick actions, drawer |
-| Generate Recap | `/app/recap` | YouTube/TikTok URL, local upload, transcript; model + language; script |
-| **Automatic Movie Recap** | `/app/movie-recap` | Full movie recap engine (below) |
-| Editing Studio | `/app/editor` | Video preview, seeking, trim/speed settings and subtitle panel; feature support varies |
-| Subtitles | Editor panel and `/app/subtitles` | SRT/TXT cue editing and SRT export; project persistence/video burn-in not yet wired |
-| Render | `/app/render` | Ratio/resolution/fps/speed presets, FFmpeg command preview |
-| API Keys & Recap Model | `/app/api-keys` | Provider keys, tests, model selection |
-| Settings | `/app/settings` | Theme, language, prompts, skill script, storage layout, privacy |
-| About / Admin / Docs | `/app/about` `/app/admin` `/app/docs` | Info, role-gated admin, in-app docs |
+| Account | Email/password UI with an on-device demo repository or optional Cloudflare auth backend | Local demo accounts are not a production authentication service; Cloudflare registration requires approval |
+| Recap | Transcript-based script generation using configured provider adapters, plus demo paths | Video URL retrieval and automatic transcription are not bundled |
+| Editor | Local video preview using `video_player`, seeking, trim/speed settings and subtitle access | Player and editing flows need device verification; timeline markers are not video thumbnails |
+| Subtitles | SRT/TXT import, cue editing, translation and SRT export | Imported subtitle edits are session-scoped and not yet saved with the project or burned into the video |
+| FFmpeg export | FFmpeg service with output presets and selected supported effects | Actual encoding, codecs and cancellation need device testing; subtitle and watermark rendering are not wired in this flow |
+| Media3 export | Android-only experimental single-video export with optional trim | Opt-in only; does not apply export presets, speed, effects, subtitles or watermark, and has no automatic FFmpeg fallback |
 
-## Automatic Movie Recap module
+## Project structure
 
-A full movie→recap pipeline inside the app (drawer → Automatic Movie Recap):
-
-- **Recap Dashboard** — new projects, recent/saved/processing/exported states.
-- **Video Import** — local MP4/MOV/M4V/3GP import with on-device ISO-BMFF
-  metadata probing (duration, resolution, codec) and original placeholder
-  thumbnails; MKV/WebM/AVI import but honestly report unavailable metadata.
-- **AI Movie Analysis** — deterministic pacing-baseline scene timeline,
-  editable scene titles/selection; scene classification and character/object
-  recognition are reported as *unavailable* (no vision backend), never faked.
-- **Recap Script Generator** — transcript-driven narration via the configured
-  provider, or a clearly-labelled demo; editable per scene; regenerate.
-- **Voice & Audio Studio** — TTS adapter surface with honest "not configured"
-  states; speed/volume presets captured for the pipeline.
-- **Subtitle Studio** — script→cue generation, SRT export, animated styles.
-- **Motion Effects Library** — zoom/pan/speed/flash/grade/typography presets,
-  intensity/duration/keyframe controls recorded for the renderer.
-- **Automatic Editing Engine** — probe → analyze → script → subtitles →
-  effects → export with job progress; cancellation and export need device verification.
-
-Some flows remain incomplete or experimental. Check the feature status table
-and verify the app on a supported Android device before release.
-
-## Setup & build
-
-Prerequisites: Flutter ≥ 3.50 (Dart ≥ 3.14), Android SDK 36, JDK 17+ (or Xcode
-for iOS).
-
-```bash
-flutter pub get      # install dependencies
-flutter run          # launch on a connected device/emulator
-flutter test         # run the unit test suite
-flutter analyze      # static analysis
-flutter build apk --debug   # Android debug APK
+```text
+lib/
+  app/                 App setup, Riverpod providers, routes and theme
+  core/                Storage, security, network helpers and errors
+  data/                Repositories and AI provider adapters
+  features/            Auth, dashboard, editor, recap, subtitles and render UI
+  services/            Editing, recap, subtitles and rendering services
+  shared/              Shared models, design and widgets
+android/               Android app and experimental Media3 bridge
+ios/                   iOS project files
+backend/cloudflare-auth/ Optional Cloudflare authentication backend
+test/                  Dart and Flutter tests
+.github/workflows/     GitHub Actions workflow
 ```
 
-## Test coverage
+There are currently separate `projects` and `movie_projects` repositories;
+they have not yet been migrated to a single project model.
 
-- `test/auth_validation_test.dart` — email/password/URL/API-key validation,
-  PBKDF2 hashing.
-- `test/srt_parser_test.dart` — SRT parse/serialize, cue editing, sync shifts.
-- `test/provider_config_test.dart` — provider catalog, model lists, config
-  serialization (never exposes key values).
-- `test/render_command_test.dart` — FFmpeg command construction, ratios,
-  subtitle burn-in placement, speed.
-- `test/timeline_editor_test.dart` — clip add/remove/split/trim/move/filter.
-- `test/movie_recap_test.dart` — ISO-BMFF media metadata probing, scene
-  baseline mapping, job lifecycle (done/cancel/error/retry), project persistence.
+## Getting started
 
-## External setup
+The project currently declares Dart `^3.14.0`; its existing build notes specify
+Flutter 3.50 or newer, Android SDK 36, and JDK 17. Install a compatible Flutter
+SDK, Android SDK and a device or emulator, then run:
 
-| Capability | Current build | To enable for real |
-| --- | --- | --- |
-| Auth | On-device demo (hashed, labelled) | Wire `AuthRepository` to Supabase/Firebase/custom API |
-| Recap generation | Real provider calls when a key exists; labelled demo otherwise | Add keys in API Keys & Recap Model |
-| URL fetching (`youtube`/`tiktok`) | Unavailable (honest prompt) + upload/paste fallback | Backend + transcription service respecting platform ToS |
-| Subtitles translation | Real provider calls when a key exists | Same provider keys |
-| Render/FFmpeg | FFmpeg service configured; build and device export not verified | Test inputs, output, cancellation and codecs on Android; review distribution licenses |
-| Editor preview | `video_player` integration; device playback not verified | Test supported formats, lifecycle and playback on devices |
+```bash
+flutter pub get
+flutter analyze --no-fatal-infos
+flutter test
+flutter run
+```
 
-## Experimental Android Media3
+For a debug APK:
 
-Media3 is opt-in via `--dart-define=EXPERIMENTAL_MEDIA3=true`. The experimental
-flow supports a local video and optional trim only; it does not apply the FFmpeg
-output preset, speed, effects, subtitles, or watermark. No automatic fallback
-is wired. Android build and export have not been verified.
+```bash
+flutter build apk --debug
+```
 
-## License note
+These commands are provided for local or CI verification; they have not been
+run as part of this documentation update. Release signing must be configured
+with a private production key before distributing a signed release.
 
-The app itself is original. Reference workflows were studied conceptually
-(FFmpeg idioms, recap pipeline discipline) and re-expressed from scratch; no
-substantial code or text was copied from referenced repositories, which do not
-ship a license and retain all rights. Review each dependency's license and the FFmpeg binary configuration before distribution.
+## Authentication
+
+By default, the app uses the on-device demo auth repository. To use the optional
+Cloudflare auth backend, configure and deploy that backend separately following
+`backend/cloudflare-auth/README.md`, then provide its HTTPS URL at build time:
+
+```bash
+flutter run --dart-define=CF_AUTH_URL=https://YOUR_AUTH_HOST
+```
+
+The Cloudflare registration flow requires administrator approval. Do not place
+API keys or signing credentials in the repository.
+
+## Experimental Media3
+
+To expose the experimental Android Media3 export option in a development build:
+
+```bash
+flutter run --dart-define=EXPERIMENTAL_MEDIA3=true
+```
+
+The default render path remains FFmpeg. Media3 is not a drop-in replacement:
+it currently exports a local video with optional trim, without applying the
+other output settings. Device behavior and actual output still need testing.
+
+## GitHub Actions
+
+`.github/workflows/flutter.yml` runs dependency resolution, Dart analysis,
+Flutter tests and a debug APK build for pushes to `main`, pull requests targeting
+`main`, and manual runs. Analyzer output is uploaded as
+`flutter-analyzer-log` when available; the debug APK is uploaded when the
+build succeeds. Check the repository's Actions tab for current run results.
+
+## Security and licensing
+
+API keys belong in the app's secure storage, not source files. Review
+third-party package licenses, FFmpeg binary configuration and any required
+commercial licenses before distribution. Do not distribute release builds
+signed with a debug key.
