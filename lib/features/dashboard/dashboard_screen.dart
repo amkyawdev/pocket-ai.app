@@ -21,6 +21,10 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final projects = ref.watch(projectsProvider);
+    final user = ref.watch(authStateProvider).user;
+    final name = (user?.displayName?.isNotEmpty ?? false)
+        ? user!.displayName!
+        : (user?.email.split('@').first ?? 'there');
 
     return RefreshIndicator(
       onRefresh: () async => ref.refresh(projectsProvider.future),
@@ -28,6 +32,8 @@ class DashboardScreen extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
         children: [
+          _WelcomeCard(name: name),
+          const SizedBox(height: 16),
           // New Recap hero.
           GlowCard(
             glow: true,
@@ -306,4 +312,48 @@ class _DemoPill extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Gradient welcome banner (sample design: "Welcome back, {name} 👋").
+class _WelcomeCard extends StatelessWidget {
+  const _WelcomeCard({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(colors: AppColors.gradientPrimary),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.violet.withValues(alpha: 0.32),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Welcome back, $name 👋',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Create amazing recap videos today!',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: Colors.white.withValues(alpha: 0.85),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

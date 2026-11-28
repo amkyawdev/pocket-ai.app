@@ -95,11 +95,11 @@ class _PrimaryNav extends StatelessWidget {
   final String location;
 
   static const _destinations = <(IconData, String, String)>[
-    (Icons.dashboard_outlined, 'Dashboard', GoRoutes.dashboard),
-    (Icons.theaters_outlined, 'Movie Recap', GoRoutes.movieRecap),
-    (Icons.movie_creation_outlined, 'Editor', GoRoutes.editor),
-    (Icons.movie_filter_outlined, 'Render', GoRoutes.render),
+    (Icons.home_rounded, 'Home', GoRoutes.dashboard),
+    (Icons.folder_copy_outlined, 'Projects', GoRoutes.movieRecap),
+    (Icons.auto_fix_high_rounded, 'Tools', GoRoutes.movieEffects),
     (Icons.settings_outlined, 'Settings', GoRoutes.settings),
+    (Icons.info_outline_rounded, 'About', GoRoutes.about),
   ];
 
   int get _index {

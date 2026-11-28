@@ -6,336 +6,263 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
 import '../../core/utils/time_format.dart';
+import '../../shared/design/ps_design.dart';
 import '../../shared/models/movie_recap.dart';
-import '../../shared/widgets/glow_card.dart';
-import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_button.dart';
 import '../../shared/widgets/state_views.dart';
+import 'movie_recap_controller.dart';
 
-/// Recap Dashboard (A): new projects, saved projects, processing history and
-/// exported videos.
-class MovieRecapHomeScreen extends ConsumerWidget {
+/// Recap Dashboard (Design.md §5): New Recap Project CTA, recent recaps with
+/// tabbed views (Recent / Saved / Processing / Exported), empty/loading/error.
+class MovieRecapHomeScreen extends ConsumerStatefulWidget {
   const MovieRecapHomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MovieRecapHomeScreen> createState() =>
+      _MovieRecapHomeScreenState();
+}
+
+class _MovieRecapHomeScreenState extends ConsumerState<MovieRecapHomeScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(movieRecapControllerProvider);
     final controller = ref.read(movieRecapControllerProvider.notifier);
+    final theme = Theme.of(context);
 
-    if (state.loading) {
-      return const LoadingState(label: 'Loading movie recap…');
-    }
-
-    final exported = state.projects
-        .where((p) => p.status == 'exported')
+    final all = state.projects;
+    final saved = all
+        .where(
+          (p) =>
+              ['draft', 'imported', 'analyzed', 'scripted'].contains(p.status),
+        )
         .toList();
-    final jobs = [for (final p in state.projects) ...p.jobs]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final processing = all
+        .where(
+          (p) =>
+              ['generating', 'rendering'].contains(p.status) ||
+              p.jobs.any((j) => j.status == 'running' || j.status == 'queued'),
+        )
+        .toList();
+    final exported = all.where((p) => p.status == 'exported').toList();
+    final lists = [all, saved, processing, exported];
+    final shown = lists[_tab.clamp(0, lists.length - 1)];
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GlowCard(
-          glow: true,
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
             children: [
-              Text(
-                'Automatic Movie Recap',
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Import a movie, let the engine detect scenes, write a recap '
-                'script, build subtitles, apply motion effects and produce an '
-                'export — reviewing and editing at every step.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface
-                      .withValues(alpha: 0.65),
-                  height: 1.5,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Automatic Movie Recap',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Import, analyze, script, subtitle, effects and export.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.6,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: PsButton.primary(
-                      label: 'Import video / transcript',
-                      icon: Icons.add_rounded,
-                      onPressed: () async {
-                        final ok = await controller.importVideo();
-                        if (ok && context.mounted) {
-                          context.go(GoRoutes.movieAnalysis);
-                        }
-                      },
-                    ),
-                  ),
-                ],
+              PsButton.primary(
+                label: 'New Recap',
+                icon: Icons.add_rounded,
+                expand: false,
+                onPressed: () async {
+                  final ok = await controller.importVideo();
+                  if (ok && context.mounted) context.go(GoRoutes.movieAnalysis);
+                },
               ),
             ],
           ),
         ),
-        if (state.info != null) ...[
-          const SizedBox(height: 10),
-          _Paper(text: state.info!, ok: true),
-        ],
-        if (state.error != null) ...[
-          const SizedBox(height: 10),
-          _Paper(text: state.error!, ok: false),
-        ],
-        const SizedBox(height: 22),
-        _SectionTitle(
-          'Recent projects',
-          trailing: TextButton(
-            onPressed: () => context.go(GoRoutes.movieImport),
-            child: const Text('Import'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => context.go(GoRoutes.movieImport),
+                  icon: const Icon(Icons.video_file_outlined, size: 18),
+                  label: const Text('Import video'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => context.go(GoRoutes.movieAutoEngine),
+                  icon: const Icon(
+                    Icons.precision_manufacturing_outlined,
+                    size: 18,
+                  ),
+                  label: const Text('Auto engine'),
+                ),
+              ),
+            ],
           ),
         ),
-        if (state.projects.isEmpty)
-          const EmptyState(
-            icon: Icons.movie_creation_outlined,
-            title: 'No movie recap projects',
-            message:
-                'Import an MP4/MOV/mkv file or a transcript to start your first '
-                'automatic recap.',
-            actionLabel: 'Import video',
-          )
-        else
-          for (final project in state.projects)
-            _ProjectCard(
-              project: project,
-              onTap: () async {
-                await controller.selectProject(project.id);
-                if (context.mounted) context.go(GoRoutes.movieAnalysis);
-              },
-            ),
-        const SizedBox(height: 22),
-        const _SectionTitle('Processing history'),
-        if (jobs.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Text('No jobs yet. Run the automatic engine to start one.'),
-          )
-        else
-          for (final job in jobs) _JobRow(job: job),
-        const SizedBox(height: 22),
-        const _SectionTitle('Exported videos'),
-        if (exported.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Text(
-              'Nothing exported yet. Finished recap exports will appear here '
-              '(demo build writes an honest manifest, not a real video).',
-            ),
-          )
-        else
-          for (final project in exported) _ExportedRow(project: project),
+        if (state.info != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: _Notice(text: state.info!, ok: true),
+          ),
+        if (state.error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: _Notice(text: state.error!, ok: false),
+          ),
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Recent')),
+              ButtonSegment(value: 1, label: Text('Saved')),
+              ButtonSegment(value: 2, label: Text('Processing')),
+              ButtonSegment(value: 3, label: Text('Exported')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child: Builder(
+            builder: (context) {
+              if (state.loading)
+                return const LoadingState(label: 'Loading recaps…');
+              if (shown.isEmpty) {
+                return EmptyState(
+                  icon: Icons.movie_creation_outlined,
+                  title: _emptyTitle(),
+                  message: _emptyMessage(),
+                  actionLabel: 'New recap project',
+                  onAction: () async {
+                    final ok = await controller.importVideo();
+                    if (ok && context.mounted)
+                      context.go(GoRoutes.movieAnalysis);
+                  },
+                );
+              }
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                children: [
+                  for (final p in shown)
+                    PsProjectCard(
+                      title: p.title,
+                      subtitle: _subtitle(p),
+                      status: p.status,
+                      seed: p.id.hashCode.abs(),
+                      onTap: () async {
+                        await controller.selectProject(p.id);
+                        if (context.mounted) context.go(GoRoutes.movieAnalysis);
+                      },
+                      onOverflow: () => _overflow(context, controller, p),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
       ],
     );
   }
-}
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title, {this.trailing});
-  final String title;
-  final Widget? trailing;
+  String _emptyTitle() => switch (_tab) {
+    1 => 'No saved projects',
+    2 => 'Nothing processing',
+    3 => 'No exports yet',
+    _ => 'No movie recap projects',
+  };
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          if (trailing != null) trailing!,
-        ],
-      ),
-    );
+  String _emptyMessage() => switch (_tab) {
+    2 => 'Run the automatic engine to see processing jobs here.',
+    3 => 'Finished exports will appear here (demo build writes a manifest).',
+    _ =>
+      'Import an MP4/MOV/mkv file or a transcript to start your first recap.',
+  };
+
+  String _subtitle(MovieRecapProject p) {
+    final media = p.media;
+    final dur = media?.probedOk == true
+        ? TimeFormat.clock(media!.durationMs)
+        : 'metadata n/a';
+    final updated = p.updatedAt == null
+        ? ''
+        : ' • ${TimeFormat.relative(p.updatedAt!)}';
+    return '$dur$updated';
   }
-}
 
-class _ProjectCard extends StatelessWidget {
-  const _ProjectCard({required this.project, required this.onTap});
-  final MovieRecapProject project;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final seed = project.id.hashCode.abs();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GlowCard(
-        padding: const EdgeInsets.all(12),
-        onTap: onTap,
-        child: Row(
+  Future<void> _overflow(
+    BuildContext context,
+    MovieRecapController controller,
+    MovieRecapProject p,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            PlaceholderThumbnail(width: 68, height: 50, seed: seed, label: ''),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    project.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${project.media?.probedOk == true ? '${project.media!.width}×${project.media!.height} • '
-                              '${TimeFormat.clock(project.media!.durationMs)} • ' : ''}'
-                    '${_statusLabel(project.status)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
-              ),
+            ListTile(
+              leading: const Icon(Icons.open_in_new_rounded),
+              title: const Text('Open'),
+              onTap: () {
+                Navigator.pop(context);
+                controller.selectProject(p.id);
+                context.go(GoRoutes.movieAnalysis);
+              },
             ),
-            const Icon(Icons.chevron_right_rounded, size: 20),
+            ListTile(
+              leading: const Icon(
+                Icons.delete_outline_rounded,
+                color: AppColors.danger,
+              ),
+              title: const Text(
+                'Delete',
+                style: TextStyle(color: AppColors.danger),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                controller.deleteProject(p.id);
+              },
+            ),
           ],
         ),
       ),
     );
   }
-
-  static String _statusLabel(String status) => switch (status) {
-    'imported' => 'Imported',
-    'analyzed' => 'Analyzed',
-    'scripted' => 'Scripted',
-    'rendered' => 'Rendered',
-    'exported' => 'Exported',
-    _ => 'Draft',
-  };
 }
 
-class _JobRow extends StatelessWidget {
-  const _JobRow({required this.job});
-  final PersistedJob job;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final (color, label) = switch (job.status) {
-      'done' => (AppColors.aqua, 'Done'),
-      'running' => (AppColors.electricBlue, 'Running'),
-      'error' => (AppColors.danger, 'Error'),
-      'cancelled' => (AppColors.darkTextMuted, 'Cancelled'),
-      _ => (AppColors.amber, job.status),
-    };
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        color: theme.colorScheme.surfaceContainerHighest,
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.auto_awesome_rounded, size: 18, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  job.name,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '${job.stage} • ${TimeFormat.relative(job.createdAt)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ExportedRow extends StatelessWidget {
-  const _ExportedRow({required this.project});
-  final MovieRecapProject project;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.check_circle_outline_rounded,
-            color: AppColors.aqua,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              project.title,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          Text(
-            'Demo manifest',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Paper extends StatelessWidget {
-  const _Paper({required this.text, required this.ok});
+class _Notice extends StatelessWidget {
+  const _Notice({required this.text, required this.ok});
   final String text;
   final bool ok;
-
   @override
   Widget build(BuildContext context) {
     final color = ok ? AppColors.aqua : AppColors.danger;
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(10),
         color: color.withValues(alpha: 0.12),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
             ok
