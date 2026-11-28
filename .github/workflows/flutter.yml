@@ -2,50 +2,58 @@ name: Flutter CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  android:
+    name: Analyze, test and build Android
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+
     steps:
-      - name: Checkout
+      - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
+      - name: Install Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Show SDK versions
+        run: |
+          java -version
+          flutter --version
+
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze
-        # `--no-fatal-infos`: Flutter 3.50's SDK emits info-only deprecation
-        # notices for `package:flutter/material.dart` (material_ui split) and
-        # a few style infos. They never fail the build locally; don't fail CI.
+      - name: Analyze Dart
         run: flutter analyze --no-fatal-infos
 
-      - name: Test
+      - name: Run tests
         run: flutter test
 
       - name: Build debug APK
-        # Remote auth backend URL (Cloudflare Worker) is optional: when the
-        # repository secret CF_AUTH_URL is unset, the app keeps its on-device
-        # demo auth.
-        run: flutter build apk --debug --dart-define=CF_AUTH_URL=${{ secrets.CF_AUTH_URL }}
+        env:
+          CF_AUTH_URL: ${{ secrets.CF_AUTH_URL }}
+        run: flutter build apk --debug "--dart-define=CF_AUTH_URL=$CF_AUTH_URL"
 
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: pocket-studio-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: warn
+          if-no-files-found: error
