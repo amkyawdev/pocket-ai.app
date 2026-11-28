@@ -1,0 +1,358 @@
+/**
+ * Pocket Studio Auth worker (D1-backed) — email/password auth with Telegram
+ * approval. New registrations are `pending` until the admin approves via the
+ * Telegram bot; only approved users can log in. `/revoke <email>` removes a
+ * user (and their sessions). `BOT_TOKEN` is a worker secret, never embedded.
+ */
+import { hashPassword, randomSalt, randomToken, verifyPassword } from './crypto';
+
+async function ensureSchema(env: Env): Promise<void> {
+  const statements: string[] = [
+    `CREATE TABLE IF NOT EXISTS users (
+      email         TEXT PRIMARY KEY,
+      display_name  TEXT NOT NULL DEFAULT '',
+      salt          TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      status        TEXT NOT NULL DEFAULT 'pending',
+      verified      INTEGER NOT NULL DEFAULT 0,
+      created_at    TEXT NOT NULL,
+      approved_at   TEXT
+    )`,
+    `CREATE TABLE IF NOT EXISTS sessions (
+      token      TEXT PRIMARY KEY,
+      email      TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS resets (
+      token      TEXT PRIMARY KEY,
+      email      TEXT NOT NULL,
+      expires_at INTEGER NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS admin (
+      id      INTEGER PRIMARY KEY CHECK (id = 1),
+      chat_id TEXT
+    )`,
+  ];
+  for (const stmt of statements) {
+    await env.POCKET_RECAP.prepare(stmt).run();
+  }
+}
+
+interface Env {
+  D1_DB?: D1Database;
+  POCKET_RECAP: D1Database;
+  MY_AGENT?: { run: (model: string, inputs: Record<string, unknown>) => Promise<{ response?: string }> };
+  BOT_TOKEN: string;
+  APP_NAME?: string;
+  ADMIN_CHAT_ID?: string;
+}
+
+interface UserRow {
+  email: string;
+  display_name: string;
+  salt: string;
+  password_hash: string;
+  status: string;
+  verified: number;
+  created_at: string;
+  approved_at: string | null;
+}
+
+const json = (status: number, body: unknown, extra?: HeadersInit): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', ...extra },
+  });
+
+const cors = new Response(null, {
+  headers: {
+    'access-control-allow-origin': '*',
+    'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
+    'access-control-allow-headers': 'content-type,authorization',
+  },
+});
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    if (url.pathname !== '/health') await ensureSchema(env).catch(() => undefined);
+    if (request.method === 'OPTIONS') return cors;
+    try {
+      if (url.pathname === '/health') return json(200, { ok: true });
+      if (url.pathname === '/api/debug') {
+        try {
+          const r = await env.POCKET_RECAP.prepare('SELECT 1 AS one').all();
+          return json(200, { binding: !!env.POCKET_RECAP, select: r.results });
+        } catch (e) {
+          return json(500, { binding: !!env.POCKET_RECAP, error: e instanceof Error ? e.toString() : String(e) });
+        }
+      }
+      if (url.pathname === '/api/register' && request.method === 'POST') return register(request, env);
+      if (url.pathname === '/api/login' && request.method === 'POST') return login(request, env);
+      if (url.pathname === '/api/me' && request.method === 'GET') return me(request, env);
+      if (url.pathname === '/api/logout' && request.method === 'POST') return logout(request, env);
+      if (url.pathname === '/api/account' && request.method === 'DELETE') return deleteAccount(request, env);
+      if (url.pathname === '/api/request-reset' && request.method === 'POST') return requestReset(request, env);
+      if (url.pathname === '/api/reset-password' && request.method === 'POST') return resetPassword(request, env);
+      if (url.pathname === '/webhook/telegram' && request.method === 'POST') return telegramWebhook(request, env);
+      if (url.pathname === '/api/set-webhook' && request.method === 'GET') return setWebhook(request, env);
+      return json(404, { error: 'not_found' });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : 'internal_error';
+      return json(500, { error: 'internal', message });
+    }
+  },
+};
+
+// ---- data access ----------------------------------------------------------
+
+async function userByEmail(env: Env, email: string): Promise<UserRow | null> {
+  const row = await env.POCKET_RECAP.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+  return row ? (row as unknown as UserRow) : null;
+}
+
+async function getAdminChatId(env: Env): Promise<string> {
+  if (env.ADMIN_CHAT_ID) return env.ADMIN_CHAT_ID;
+  const row = await env.POCKET_RECAP.prepare('SELECT chat_id FROM admin WHERE id = 1').first();
+  return (row?.chat_id as string) ?? '';
+}
+
+async function setAdminChat(env: Env, chatId: number | string): Promise<void> {
+  if (await getAdminChatId(env)) return;
+  await env.POCKET_RECAP.prepare('INSERT OR IGNORE INTO admin (id, chat_id) VALUES (1, ?)').bind(`${chatId}`).run();
+}
+
+function validateInput(email: string, password: string): string | null {
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'invalid_email';
+  if (!password || password.length < 8 || password.length > 128) return 'invalid_password';
+  return null;
+}
+
+function publicUser(u: UserRow) {
+  return {
+    email: u.email,
+    displayName: u.display_name,
+    status: u.status,
+    verified: u.verified === 1,
+    createdAt: u.created_at,
+  };
+}
+
+async function requireSession(env: Env, request: Request): Promise<UserRow | null> {
+  const auth = request.headers.get('authorization') ?? '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  if (!token) return null;
+  const row = await env.POCKET_RECAP.prepare(
+    'SELECT users.* FROM sessions JOIN users ON users.email = sessions.email WHERE sessions.token = ?',
+  ).bind(token).first();
+  const user = row ? (row as unknown as UserRow) : null;
+  return user && user.status === 'approved' ? user : null;
+}
+
+// ---- auth endpoints -------------------------------------------------------
+
+async function register(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json()) as { email?: string; password?: string; displayName?: string };
+  const email = (body.email ?? '').trim().toLowerCase();
+  const password = body.password ?? '';
+  const displayName = (body.displayName ?? '').trim() || email.split('@')[0];
+  const error = validateInput(email, password);
+  if (error) return json(400, { error });
+  if (await userByEmail(env, email)) return json(409, { error: 'email_exists' });
+
+  const salt = randomSalt();
+  const passwordHash = await hashPassword(password, salt);
+  await env.POCKET_RECAP.prepare(
+    'INSERT INTO users (email, display_name, salt, password_hash, status, verified, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
+  ).bind(email, displayName, salt, passwordHash, 'pending', new Date().toISOString()).run();
+
+  const user = (await userByEmail(env, email))!;
+  await notifyPending(env, user);
+  return json(201, { status: 'pending', user: publicUser(user) });
+}
+
+async function login(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json()) as { email?: string; password?: string };
+  const email = (body.email ?? '').trim().toLowerCase();
+  const user = await userByEmail(env, email);
+  if (!user) return json(401, { error: 'invalid_credentials' });
+  if (user.status === 'pending') return json(403, { error: 'pending_approval' });
+  if (user.status === 'rejected') return json(403, { error: 'rejected' });
+  if (!(await verifyPassword(body.password ?? '', user.salt, user.password_hash))) {
+    return json(401, { error: 'invalid_credentials' });
+  }
+  const token = randomToken();
+  await env.POCKET_RECAP.prepare('INSERT INTO sessions (token, email, created_at) VALUES (?, ?, ?)')
+    .bind(token, email, new Date().toISOString()).run();
+  return json(200, { token, user: publicUser(user) });
+}
+
+async function me(request: Request, env: Env): Promise<Response> {
+  const user = await requireSession(env, request);
+  if (!user) return json(401, { error: 'unauthorized' });
+  return json(200, { user: publicUser(user) });
+}
+
+async function logout(request: Request, env: Env): Promise<Response> {
+  const auth = request.headers.get('authorization') ?? '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  if (token) await env.POCKET_RECAP.prepare('DELETE FROM sessions WHERE token = ?').bind(token).run();
+  return json(200, { ok: true });
+}
+
+async function deleteAccount(request: Request, env: Env): Promise<Response> {
+  const user = await requireSession(env, request);
+  if (!user) return json(401, { error: 'unauthorized' });
+  await env.POCKET_RECAP.prepare('DELETE FROM sessions WHERE email = ?').bind(user.email).run();
+  await env.POCKET_RECAP.prepare('DELETE FROM users WHERE email = ?').bind(user.email).run();
+  return json(200, { ok: true });
+}
+
+async function requestReset(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json()) as { email?: string };
+  const email = (body.email ?? '').trim().toLowerCase();
+  const result = <const>{ ok: true };
+  if (await userByEmail(env, email)) {
+    const token = randomToken();
+    const expires = Math.floor(Date.now() / 1000) + 60 * 60;
+    await env.POCKET_RECAP.prepare('INSERT INTO resets (token, email, expires_at) VALUES (?, ?, ?)')
+      .bind(token, email, expires).run();
+    return json(200, { ...result, devResetToken: token });
+  }
+  return json(200, result);
+}
+
+async function resetPassword(request: Request, env: Env): Promise<Response> {
+  const body = (await request.json()) as { token?: string; password?: string };
+  const row = await env.POCKET_RECAP.prepare('SELECT * FROM resets WHERE token = ?').bind(body.token ?? '').first();
+  if (!row) return json(400, { error: 'invalid_token' });
+  const { email, expires_at } = row as { email: string; expires_at: number };
+  if (Date.now() / 1000 > expires_at) return json(400, { error: 'expired_token' });
+  if (validateInput(email, body.password ?? '')) return json(400, { error: 'invalid_password' });
+  const salt = randomSalt();
+  const passwordHash = await hashPassword(body.password ?? '', salt);
+  await env.POCKET_RECAP.prepare('UPDATE users SET salt = ?, password_hash = ? WHERE email = ?')
+    .bind(salt, passwordHash, email).run();
+  await env.POCKET_RECAP.prepare('DELETE FROM resets WHERE token = ?').bind(body.token ?? '').run();
+  return json(200, { ok: true });
+}
+
+// ---- Telegram -------------------------------------------------------------
+
+const TG = 'https://api.telegram.org';
+
+async function tgRequest(env: Env, method: string, payload: Record<string, unknown>): Promise<Response> {
+  if (!env.BOT_TOKEN) return new Response('BOT_TOKEN not configured', { status: 500 });
+  return fetch(`${TG}/bot${env.BOT_TOKEN}/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+async function notifyPending(env: Env, user: UserRow): Promise<void> {
+  const chatId = await getAdminChatId(env);
+  if (!chatId) return; // no admin chat configured yet; registration stays pending
+  await tgRequest(env, 'sendMessage', {
+    chat_id: chatId,
+    text: `🆕 New registration\nName: ${user.display_name}\nEmail: ${user.email}\n${env.APP_NAME ?? ''}`,
+    reply_markup: {
+      inline_keyboard: [
+        [
+          { text: 'Approve ✅', callback_data: `approve:${user.email}` },
+          { text: 'Reject ❌', callback_data: `reject:${user.email}` },
+        ],
+      ],
+    },
+  });
+}
+
+async function telegramWebhook(request: Request, env: Env): Promise<Response> {
+  const update = (await request.json()) as {
+    callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number }; message_id?: number } };
+    message?: { text?: string; chat?: { id?: number }; message_id?: number };
+  };
+
+  const cb = update.callback_query;
+  if (cb?.data) {
+    const [action, email] = cb.data.split(':');
+    const user = email ? await userByEmail(env, email) : null;
+    if (user && (action === 'approve' || action === 'reject')) {
+      const status = action === 'approve' ? 'approved' : 'rejected';
+      await env.POCKET_RECAP.prepare('UPDATE users SET status = ?, approved_at = ? WHERE email = ?')
+        .bind(status, new Date().toISOString(), user.email).run();
+      if (cb.id) await tgRequest(env, 'answerCallbackQuery', { callback_query_id: cb.id });
+      if (cb.message?.chat?.id) {
+        await tgRequest(env, 'editMessageText', {
+          chat_id: cb.message.chat.id,
+          message_id: cb.message.message_id,
+          text: `🧑‍💻 ${user.display_name}\n📧 ${user.email}\n→ **${action === 'approve' ? 'APPROVED ✅' : 'REJECTED ❌'}**`,
+        });
+      }
+    }
+    return json(200, { ok: true });
+  }
+
+  const msg = update.message;
+  if (msg?.text && msg.chat) {
+    await setAdminChat(env, msg.chat.id);
+    const adminId = await getAdminChatId(env);
+    const adminOk = adminId === '' || `${adminId}` === `${msg.chat.id}`;
+    const text = msg.text.trim();
+    const parts = text.split(/\s+/);
+    const cmd = parts[0];
+    const rest = parts.slice(1).join(' ');
+
+    if (text === '/users' || text === '/list') {
+      if (!adminOk) {
+        await tgRequest(env, 'sendMessage', { chat_id: msg.chat.id, text: 'Not authorized.' });
+        return json(200, { ok: true });
+      }
+      const result = await env.POCKET_RECAP.prepare('SELECT * FROM users ORDER BY created_at').all();
+      const lines = (result.results as unknown as UserRow[]).map((u) =>
+        `${u.status === 'approved' ? '✅' : u.status === 'pending' ? '⏳' : '❌'} ${u.display_name} — ${u.email}`);
+      await tgRequest(env, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text: lines.length ? `Users (${lines.length}):\n${lines.join('\n')}` : 'No users yet.',
+      });
+      return json(200, { ok: true });
+    }
+
+    if ((cmd === '/revoke' || cmd === '/remove') && rest) {
+      if (!adminOk) {
+        await tgRequest(env, 'sendMessage', { chat_id: msg.chat.id, text: 'Not authorized.' });
+        return json(200, { ok: true });
+      }
+      const email = rest.trim().toLowerCase();
+      const user = await userByEmail(env, email);
+      if (!user) {
+        await tgRequest(env, 'sendMessage', { chat_id: msg.chat.id, text: `No user found: ${email}` });
+        return json(200, { ok: true });
+      }
+      await env.POCKET_RECAP.prepare('DELETE FROM sessions WHERE email = ?').bind(email).run();
+      await env.POCKET_RECAP.prepare('DELETE FROM users WHERE email = ?').bind(email).run();
+      await tgRequest(env, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text: `Removed user: ${user.display_name} (${email})`,
+      });
+      return json(200, { ok: true });
+    }
+
+    if (text === '/start') {
+      await tgRequest(env, 'sendMessage', {
+        chat_id: msg.chat.id,
+        text: `Pocket Studio auth bot.\nCommands:\n/users — view users\n/revoke <email> — remove a user`,
+      });
+      return json(200, { ok: true });
+    }
+  }
+  return json(200, { ok: true });
+}
+
+async function setWebhook(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const hook = `${url.origin}/webhook/telegram`;
+  const res = await tgRequest(env, 'setWebhook', { url: hook });
+  const text = await res.text();
+  return json(200, { webhook: hook, telegram: text });
+}

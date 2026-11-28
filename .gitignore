@@ -42,3 +42,4 @@ ios/ServiceDefinitions.json
 
 # User-downloaded Firebase config from the retired Pocket AI app must never be committed.
 google-services*.json
+pocket-recap.apk

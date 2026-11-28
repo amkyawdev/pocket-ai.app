@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
+import '../../shared/widgets/page_background.dart';
 import '../../shared/widgets/ps_brand.dart';
 
 /// Application shell: top bar (menu / brand / settings), shared drawer, and a
@@ -70,15 +71,17 @@ class MainScaffold extends ConsumerWidget {
         ],
       ),
       drawer: _AppDrawer(userEmail: auth.user?.email),
-      body: Column(
-        children: [
-          if (auth.isAuthenticated &&
-              auth.user != null &&
-              !auth.user!.emailVerified &&
-              auth.user!.isDemo)
-            _VerifyEmailBanner(userEmail: auth.user!.email),
-          Expanded(child: child),
-        ],
+      body: PageBackground(
+        child: Column(
+          children: [
+            if (auth.isAuthenticated &&
+                auth.user != null &&
+                !auth.user!.emailVerified &&
+                auth.user!.isDemo)
+              _VerifyEmailBanner(userEmail: auth.user!.email),
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }

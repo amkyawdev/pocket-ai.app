@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/colors.dart';
+import '../../shared/widgets/page_background.dart';
 
-/// Auth hero background: dark gradient with soft violet/blue glows.
+/// Auth hero background: dark gradient (or a configured remote image behind a
+/// dark overlay) with soft violet/blue glows.
 class AuthBackground extends StatelessWidget {
   const AuthBackground({super.key, required this.child});
 
@@ -12,16 +14,7 @@ class AuthBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? [const Color(0xFF0B0B14), const Color(0xFF171126)]
-              : [const Color(0xFFF7F7FC), const Color(0xFFEDEBFA)],
-        ),
-      ),
+    return PageBackground(
       child: Stack(
         children: [
           if (isDark)

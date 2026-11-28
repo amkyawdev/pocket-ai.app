@@ -1,0 +1,20 @@
+name = "app"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[[d1_databases]]
+binding = "D1_DB"
+database_name = "pocket-recap-data"
+database_id = "631c089b-0be9-4419-9fb1-460c55b29645"
+
+[[d1_databases]]
+binding = "POCKET_RECAP"
+database_name = "pocket-recap"
+database_id = "a863feff-2314-4aa4-838e-7f566d8c583b"
+migrations_dir = "migrations"
+
+[ai]
+binding = "MY_AGENT"
+
+[vars]
+APP_NAME = "Pocket Studio"

@@ -7,8 +7,10 @@ import '../core/security/secret_vault.dart';
 import '../core/storage/file_locations.dart';
 import '../core/storage/json_file_store.dart';
 import '../core/storage/settings_store.dart';
+import '../core/security/token_store.dart';
 import '../data/api_keys/api_key_repository.dart';
 import '../data/auth/auth_repository.dart';
+import '../data/auth/cloudflare_auth_repository.dart';
 import '../data/movie_recap/movie_recap_repository.dart';
 import '../data/projects/project_repository.dart';
 import '../data/subtitles/subtitle_repository.dart';
@@ -43,9 +45,19 @@ final jsonStoreProvider = Provider<JsonFileStore>(
 );
 
 // ---- Repositories & services ---------------------------------------------
-final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => LocalDemoAuthRepository(ref.watch(vaultProvider)),
-);
+/// Uses the Cloudflare Auth worker (Telegram-gated registration) when a
+/// `--dart-define=CF_AUTH_URL=https://<worker>.workers.dev` is provided at
+/// build/run time; otherwise the on-device demo backend is used.
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  const cfUrl = String.fromEnvironment('CF_AUTH_URL');
+  if (cfUrl.isNotEmpty) {
+    return CloudflareAuthRepository(
+      baseUrl: cfUrl,
+      tokenStore: VaultTokenStore(ref.watch(vaultProvider)),
+    );
+  }
+  return LocalDemoAuthRepository(ref.watch(vaultProvider));
+});
 
 final projectRepositoryProvider = Provider<ProjectRepository>(
   (ref) => ProjectRepository(ref.watch(jsonStoreProvider)),

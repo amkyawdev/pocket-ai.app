@@ -69,6 +69,32 @@ class ApiClient {
     }
   }
 
+  Future<http.Response> delete(
+    String url, {
+    Map<String, String>? headers,
+    Object? body,
+    Duration? timeout,
+  }) async {
+    final deadline = timeout ?? _defaultTimeout;
+    try {
+      final res = await _http
+          .delete(
+            Uri.parse(url),
+            headers: headers,
+            body: body is String ? body : (body == null ? null : jsonEncode(body)),
+          )
+          .timeout(deadline);
+      return res;
+    } on TimeoutException {
+      throw NetworkException('Request timed out after ${deadline.inSeconds}s.',
+          details: url);
+    } on SocketException catch (e) {
+      throw NetworkException('Could not reach the server.', details: e.message);
+    } on http.ClientException catch (e) {
+      throw NetworkException('Network request failed.', details: e.message);
+    }
+  }
+
   /// Maps an HTTP response to a decoded JSON body, throwing a [ProviderException]
   /// with the provider's (redacted) message on non-2xx.
   static Map<String, dynamic> expectJson(
