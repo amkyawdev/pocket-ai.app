@@ -77,7 +77,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: Column(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Align(
@@ -90,7 +93,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 8),
                 const Center(child: PsBrandMark(size: 48, borderRadius: 14)),
                 const SizedBox(height: 18),
-                AuthSwitchTabs(selectedIndex: 0),
+                const AuthSwitchTabs(selectedIndex: 0),
                 const SizedBox(height: 16),
                 Text(
                   'Create your account',
@@ -108,6 +111,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (const String.fromEnvironment('CF_AUTH_URL').isEmpty)
                 const DemoBanner(
                   text:
                       'Demo build: accounts are stored on-device and '
@@ -131,7 +135,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 TextField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
                   autocorrect: false,
+                  enableSuggestions: false,
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                     labelText: 'Email',
@@ -145,6 +151,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 14),
                 TextField(
                   controller: _password,
+                  autofillHints: const [AutofillHints.password],
                   obscureText: _obscure,
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
@@ -154,6 +161,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       size: 20,
                     ),
                     suffixIcon: IconButton(
+                      tooltip: _obscure ? 'Show password' : 'Hide password',
                       icon: Icon(
                         _obscure
                             ? Icons.visibility_outlined
@@ -235,6 +243,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ],
                 ),
               ],
+                ),
+              ),
             ),
           ),
         ),

@@ -2,12 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme/colors.dart';
-import '../../app/theme/theme.dart';
 import '../../shared/widgets/ps_brand.dart';
 import '../../shared/widgets/ps_button.dart';
 import 'auth_background.dart';
 
-/// Landing screen: brand hero + Get Started / Log in.
+/// Pocket Studio welcome page.
 class GetStartedScreen extends StatelessWidget {
   const GetStartedScreen({super.key});
 
@@ -18,55 +17,75 @@ class GetStartedScreen extends StatelessWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 12),
-                const Align(alignment: Alignment.centerLeft, child: PsBrand()),
-                const SizedBox(height: 12),
-                const Spacer(),
-                const Center(child: PhoneMockup()),
-                const SizedBox(height: 28),
-                Text(
-                  'Turn any footage into a\ncinematic recap.',
-                  textAlign: TextAlign.center,
-                  style: PsTextStyles.headline,
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Generate recap scripts, edit in a multi-track studio, '
-                  'sync subtitles and render vertical, square or landscape exports.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.brightness == Brightness.dark
-                        ? AppColors.darkTextMuted
-                        : AppColors.lightTextMuted,
-                    height: 1.5,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 420,
+                    minHeight: (constraints.maxHeight - 56).clamp(0.0, double.infinity),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        height: 220,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(28),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              AppColors.magenta.withValues(alpha: 0.22),
+                              AppColors.violet.withValues(alpha: 0.28),
+                              AppColors.electricBlue.withValues(alpha: 0.12),
+                            ],
+                          ),
+                          border: Border.all(color: AppColors.violet.withValues(alpha: 0.45)),
+                        ),
+                        child: const Center(child: PsBrandMark(size: 76, borderRadius: 22)),
+                      ),
+                      const SizedBox(height: 30),
+                      Text(
+                        'Pocket Studio',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineLarge?.copyWith(
+                          fontWeight: FontWeight.w900, letterSpacing: -0.8,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'AI recap · Video editor · Subtitles',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Turn your footage into a story.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: AppColors.violetBright, fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      PsButton.primary(
+                        label: 'Get started',
+                        icon: Icons.arrow_forward_rounded,
+                        onPressed: () => context.go('/auth/register'),
+                      ),
+                      const SizedBox(height: 12),
+                      PsButton.secondary(
+                        label: 'Log in',
+                        onPressed: () => context.go('/auth/login'),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 32),
-                PsButton.primary(
-                  label: 'Get Started',
-                  icon: Icons.arrow_forward_rounded,
-                  onPressed: () => context.go('/auth/register'),
-                ),
-                const SizedBox(height: 12),
-                PsButton.secondary(
-                  label: 'I already have an account',
-                  onPressed: () => context.go('/auth/login'),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Email registration • verification • forgot-password',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
+              ),
             ),
           ),
         ),
