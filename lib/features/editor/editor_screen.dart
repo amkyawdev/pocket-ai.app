@@ -29,6 +29,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   bool _initializing = false;
   String? _error;
   String? _loadedPath;
+  String? _requestedPath;
   RangeValues? _trimDraft;
   bool _showTrim = false;
   int _loadGeneration = 0;
@@ -37,7 +38,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _loadCurrentProjectVideo(),
+      (_) { if (mounted) _loadCurrentProjectVideo(); },
     );
   }
 
@@ -47,15 +48,37 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (path != null) await _openVideo(path);
   }
 
-  Future<void> _openVideo(String path) async {
-    if (!mounted || _loadedPath == path) return;
-    final generation = ++_loadGeneration;
+  void _clearVideo() {
+    _loadGeneration++;
+    final previous = _video;
+    previous?.removeListener(_onTick);
     setState(() {
+      _video = null;
+      _loadedPath = null;
+      _requestedPath = null;
+      _initializing = false;
+      _error = null;
+      _trimDraft = null;
+    });
+    previous?.dispose();
+  }
+
+  Future<void> _openVideo(String path) async {
+    if (!mounted || _loadedPath == path || _requestedPath == path) return;
+    final generation = ++_loadGeneration;
+    final previous = _video;
+    previous?.removeListener(_onTick);
+    setState(() {
+      _video = null;
+      _loadedPath = null;
+      _requestedPath = path;
       _initializing = true;
       _error = null;
+      _trimDraft = null;
     });
     VideoPlayerController? next;
     try {
+      await previous?.dispose();
       final file = File(path);
       if (!await file.exists()) {
         throw Exception('Video file not found. Choose another video.');
@@ -67,19 +90,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         await next.dispose();
         return;
       }
-      final previous = _video;
-      previous?.removeListener(_onTick);
       next.addListener(_onTick);
       setState(() {
         _video = next;
         _loadedPath = path;
+        _requestedPath = null;
         _initializing = false;
       });
-      await previous?.dispose();
     } catch (error) {
       await next?.dispose();
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
+        _requestedPath = null;
         _initializing = false;
         _error = 'Could not open video: ${error.toString().replaceFirst('Exception: ', '')}';
       });
@@ -109,6 +131,16 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(movieRecapControllerProvider, (previous, next) {
+      final oldPath = previous?.current?.sourcePath;
+      final newPath = next.current?.sourcePath;
+      if (oldPath == newPath) return;
+      if (newPath == null) {
+        _clearVideo();
+      } else {
+        _openVideo(newPath);
+      }
+    });
     final state = ref.watch(movieRecapControllerProvider);
     final project = state.current;
     final theme = Theme.of(context);
