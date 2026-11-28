@@ -8,6 +8,15 @@
         tools:ignore="ProtectedPermissions"
         xmlns:tools="http://schemas.android.com/tools" />
 
+    <!-- Android 11+ package visibility: without this we cannot detect or launch
+         Termux even when it is installed. -->
+    <queries>
+        <package android:name="com.termux" />
+        <intent>
+            <action android:name="com.termux.RUN_COMMAND" />
+        </intent>
+    </queries>
+
     <application
         android:name=".PocketAiApplication"
         android:allowBackup="false"
