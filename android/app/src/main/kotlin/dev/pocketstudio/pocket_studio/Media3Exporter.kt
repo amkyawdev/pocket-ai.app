@@ -118,7 +118,7 @@ class Media3Exporter(context: Context, messenger: BinaryMessenger) {
         ticker = null
         val transformer = active
         active = null
-        transformer?.cancel()
+        if (deletePartial) transformer?.cancel()
         if (deletePartial) output?.delete()
         output = null
     }

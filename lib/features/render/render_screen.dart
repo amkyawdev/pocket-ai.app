@@ -586,6 +586,8 @@ class _Media3ExperimentState extends ConsumerState<_Media3Experiment> {
           _subscription = null;
         }
       }, onError: (Object error) {
+        _cancelRequested = true;
+        _bridge.cancel().catchError((_) {});
         if (!mounted) return;
         setState(() { _running = false; _message = 'Media3 event error: $error'; });
         widget.onBusy(false);

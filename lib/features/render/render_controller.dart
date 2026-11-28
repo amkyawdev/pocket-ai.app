@@ -138,34 +138,47 @@ class RenderController extends StateNotifier<RenderState> {
       clearOutput: true,
     );
 
-    final controller = _render.start(
-      projectId: project.id,
-      title: project.title,
-      preset: state.preset,
-      locations: _locations,
-      inputVideoPath: project.source,
-      durationMs: ((project.durationSec ?? 0) * 1000).round(),
-      effects: _editorProject?.effects ?? const [],
-      trimStartMs: _editorProject?.trimStartMs ?? 0,
-      trimEndMs: _editorProject?.trimEndMs ?? 0,
-    );
-    _active = controller;
-
-    await for (final event in controller.events) {
-      final nextPhase = _phaseFor(event.status);
-      state = state.copyWith(
-        progress: event.progress.clamp(0, 1),
-        log: (state.log + '\n${event.log ?? ''}').trim(),
-        phase: nextPhase,
-        outputPath: event.outputPath ?? state.outputPath,
-        error:
-            event.error ??
-            (event.status == RenderStatus.error ? 'Render failed.' : null),
+    try {
+      final controller = _render.start(
+        projectId: project.id,
+        title: project.title,
+        preset: state.preset,
+        locations: _locations,
+        inputVideoPath: project.source,
+        durationMs: ((project.durationSec ?? 0) * 1000).round(),
+        effects: _editorProject?.effects ?? const [],
+        trimStartMs: _editorProject?.trimStartMs ?? 0,
+        trimEndMs: _editorProject?.trimEndMs ?? 0,
       );
-      if (event.status != RenderStatus.running &&
-          event.status != RenderStatus.done) {
-        break;
+      _active = controller;
+      await for (final event in controller.events) {
+        if (!mounted) return;
+        final nextPhase = _phaseFor(event.status);
+        state = state.copyWith(
+          progress: event.progress.clamp(0, 1),
+          log: (state.log + '\n${event.log ?? ''}').trim(),
+          phase: nextPhase,
+          outputPath: event.outputPath ?? state.outputPath,
+          error: event.error ??
+              (event.status == RenderStatus.error ? 'Render failed.' : null),
+        );
+        if (event.status != RenderStatus.running) break;
       }
+      if (mounted && state.phase == RenderPhase.running) {
+        state = state.copyWith(
+          phase: RenderPhase.error,
+          error: 'Render ended without a completion event.',
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        state = state.copyWith(
+          phase: RenderPhase.error,
+          error: 'Render failed: $error',
+        );
+      }
+    } finally {
+      _active = null;
     }
   }
 
@@ -178,6 +191,7 @@ class RenderController extends StateNotifier<RenderState> {
 
   Future<void> cancel() async {
     await _active?.cancel();
+    if (!mounted) return;
     state = state.copyWith(
       phase: RenderPhase.cancelled,
       log: (state.log + '\nCancelled by user.').trim(),
