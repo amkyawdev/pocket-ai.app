@@ -4,7 +4,7 @@ description: >-
   scripts, edit in a multi-track studio, manage subtitles, and render exports.
 publish_to: 'none'
 
-version: 0.2.4+4
+version: 0.2.5+5
 
 environment:
   sdk: ^3.14.0
@@ -34,6 +34,7 @@ dependencies:
   flutter_svg: ^2.5.1
   video_player: ^2.14.1
   ffmpeg_kit_flutter_new: ^5.0.0
+  imgly_editor: ^1.86.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

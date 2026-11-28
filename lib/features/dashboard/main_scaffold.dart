@@ -199,7 +199,7 @@ class _AppDrawer extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'Pocket Studio v0.2.4',
+                'Pocket Studio v0.2.5',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
                 ),

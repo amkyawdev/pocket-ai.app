@@ -151,7 +151,7 @@ class FfmpegRenderService implements RenderService {
       'pad=${d.width}:${d.height}:(ow-iw)/2:(oh-ih)/2:color=black',
     ];
     for (final e in effects) {
-      final f = _effectFilter(e);
+      final f = _effectFilter(e, d.width, d.height, preset.fps);
       if (f != null) filters.add(f);
     }
     if (preset.speed != 1.0) {
@@ -170,14 +170,23 @@ class FfmpegRenderService implements RenderService {
         '-movflags +faststart "$output"';
   }
 
-  /// Maps a motion/visual effect id to a real FFmpeg filter (null = the effect
-  /// is not expressible in this build and is skipped, honestly).
-  String? _effectFilter(String id) => switch (id) {
-    'vignette' => 'vignette',
+  /// Maps effect ids to real FFmpeg filters (zoompan/shake/flash/etc.).
+  /// Text/typography/subtitle effects need the text/subtitle layer and are
+  /// applied through the subtitle pipeline, so they return null here.
+  String? _effectFilter(String id, int w, int h, int fps) => switch (id) {
+    'zoom_in' => "zoompan=z='min(zoom+0.0015,1.5)':d=1:s=${w}x${h}:fps=$fps",
+    'slow_zoom' => "zoompan=z='min(zoom+0.0006,1.3)':d=1:s=${w}x${h}:fps=$fps",
+    'zoom_out' =>
+      "zoompan=z='if(lte(zoom,1.0),1.5,max(1.001,zoom-0.0015))':d=1:s=${w}x${h}:fps=$fps",
+    'pan' =>
+      "zoompan=z='1.25':x='(iw-iw/zoom)*on/(25*$fps)':y='ih/2-(ih/zoom/2)':d=1:s=${w}x${h}:fps=$fps",
+    'shake' => "crop=iw-16:ih-16:'8+8*sin(t*40)':'8+8*cos(t*33)',scale=$w:$h",
+    'flash' => "eq=brightness='if(lt(mod(t,2),0.1),0.7,0)'",
+    'motion_blur' => 'tmix=frames=4',
     'grain' => 'noise=alls=12:allf=t',
+    'vignette' => 'vignette',
     'color_grade' => 'eq=contrast=1.1:saturation=1.15',
     'light_leak' => 'colorbalance=rs=.12:gs=.05:bs=-.05',
-    'motion_blur' => 'tmix=frames=3',
     'glitch' || 'rgb_split' => 'chromashift=cbh=4:crh=-4',
     _ => null,
   };

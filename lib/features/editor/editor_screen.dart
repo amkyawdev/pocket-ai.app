@@ -12,6 +12,7 @@ import '../../core/utils/time_format.dart';
 import '../../shared/widgets/compact_action_button.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_button.dart';
+import 'imgly_editor_action.dart';
 import '../../shared/models/movie_recap.dart';
 
 /// Editing Studio — real live preview of the project video (video_player) with
