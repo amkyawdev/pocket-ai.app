@@ -29,12 +29,11 @@ import dev.pocketai.app.ui.auth.AuthScreen
 
 @Composable
 fun AppRoot(container: AppContainer) {
-    // Auth gate: the app is only usable after the Account flow succeeds.
-    val account by container.accountRepository.account.collectAsState(initial = null)
-    val firebaseUser by container.authRepository.currentUser.collectAsState(initial = null)
-    val signedIn = account != null || firebaseUser != null
+    // Auth gate: the app is only usable after the Account flow completes.
+    // Uses an explicit session flag so Register -> Profile finishes first.
+    val session by container.accountRepository.sessionActive.collectAsState(initial = false)
 
-    if (!signedIn) {
+    if (!session) {
         AuthScreen(onBack = null, container = container)
     } else {
         MainScaffold(container = container)

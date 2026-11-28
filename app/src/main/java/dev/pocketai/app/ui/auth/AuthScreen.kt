@@ -18,18 +18,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,25 +45,31 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import coil.compose.AsyncImage
 import dev.pocketai.app.core.designsystem.PocketColors
 import dev.pocketai.app.core.designsystem.components.GlowCard
 import dev.pocketai.app.core.designsystem.components.InfoBanner
 import dev.pocketai.app.core.designsystem.components.InfoTone
-import dev.pocketai.app.core.designsystem.components.SectionHeader
 import dev.pocketai.app.data.di.AppContainer
-import dev.pocketai.app.ui.common.ScreenScaffold
 import dev.pocketai.app.ui.common.appContainer
 
 private const val TIKTOK_HANDLE = "@amkyaw.dev1"
 private const val TIKTOK_URL = "https://www.tiktok.com/@amkyaw.dev1"
+
+// Remote background image (swap for your own link anytime).
+private const val AUTH_BACKGROUND_URL =
+    "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1080&q=80"
 
 @Composable
 fun AuthScreen(onBack: (() -> Unit)?, container: AppContainer) {
@@ -77,77 +85,123 @@ fun AuthScreen(onBack: (() -> Unit)?, container: AppContainer) {
     val context = LocalContext.current
     val activity = context.findActivity()
 
-    ScreenScaffold(title = "Account", onBack = onBack) {
+    Box(Modifier.fillMaxSize()) {
+        AuthBackground()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(18.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (!state.configured) {
-                InfoBanner(
-                    message = "Firebase isn't configured. Add app/google-services.json and enable the Phone provider to use phone sign-in.",
-                    tone = InfoTone.WARNING,
-                )
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = PocketColors.TextPrimary)
+                }
             }
+            Branding()
             state.message?.let {
                 InfoBanner(message = it, tone = if (state.isError) InfoTone.ERROR else InfoTone.SUCCESS)
+            }
+            if (!state.configured) {
+                InfoBanner(
+                    message = "Email register/login works offline on this device. Google sign-in needs Firebase (google-services.json).",
+                    tone = InfoTone.INFO,
+                )
             }
 
             if (state.signedIn) {
                 SignedInCard(
                     title = state.account?.nickname ?: state.firebaseUser?.label ?: "Signed in",
-                    subtitle = state.account?.phone ?: state.firebaseUser?.email,
-                    uid = state.account?.phone ?: state.firebaseUser?.uid,
+                    subtitle = state.account?.email ?: state.firebaseUser?.email,
+                    uid = state.account?.email ?: state.firebaseUser?.uid,
                     onSignOut = vm::signOut,
                 )
             } else {
                 AuthModeTabs(mode = state.mode, onMode = vm::setMode)
                 when (state.mode) {
-                    AuthMode.REGISTER -> when (state.stage) {
-                        RegisterStage.PHONE -> RegisterPhone(
-                            phone = state.phone,
-                            loading = state.loading,
-                            activityAvailable = activity != null,
-                            onPhone = vm::updatePhone,
-                            onSend = { activity?.let(vm::sendCode) },
-                        )
-                        RegisterStage.CODE -> RegisterCode(
-                            phone = state.phone,
-                            code = state.code,
-                            loading = state.loading,
-                            onCode = vm::updateCode,
-                            onVerify = vm::verifyCode,
-                            onEdit = vm::editPhone,
-                        )
-                        RegisterStage.PROFILE -> ProfileSetup(
-                            nickname = state.nickname,
-                            password = state.password,
-                            tiktok = state.tiktok,
-                            loading = state.loading,
-                            onNickname = vm::updateNickname,
-                            onPassword = vm::updatePassword,
-                            onTiktok = vm::updateTiktok,
-                            onSave = vm::saveProfile,
-                            onFollow = { openTikTok(context) },
-                        )
-                    }
+                    AuthMode.REGISTER -> RegisterPanel(
+                        email = state.email,
+                        nickname = state.nickname,
+                        password = state.password,
+                        tiktok = state.tiktok,
+                        loading = state.loading,
+                        onEmail = vm::updateEmail,
+                        onNickname = vm::updateNickname,
+                        onPassword = vm::updatePassword,
+                        onTiktok = vm::updateTiktok,
+                        onCreate = vm::register,
+                        onFollow = { openTikTok(context) },
+                    )
                     AuthMode.LOGIN -> LoginPanel(
-                        phone = state.phone,
+                        email = state.email,
                         password = state.password,
                         loading = state.loading,
                         activityAvailable = activity != null,
-                        onPhone = vm::updatePhone,
+                        onEmail = vm::updateEmail,
                         onPassword = vm::updatePassword,
-                        onLogin = vm::loginWithPassword,
+                        onLogin = vm::login,
                         onGoogle = { activity?.let(vm::loginWithGoogle) },
                     )
                 }
             }
-
-            TikTokCard(onFollow = { openTikTok(context) })
+            TikTokFooter(onFollow = { openTikTok(context) })
+            Spacer(Modifier.height(8.dp))
         }
+    }
+}
+
+@Composable
+private fun AuthBackground() {
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(PocketColors.SurfaceElevated, PocketColors.Background))),
+        )
+        AsyncImage(
+            model = AUTH_BACKGROUND_URL,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = 0.30f,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to PocketColors.Background.copy(alpha = 0.35f),
+                        0.5f to PocketColors.Background.copy(alpha = 0.75f),
+                        1f to PocketColors.Background.copy(alpha = 0.96f),
+                    ),
+                ),
+        )
+    }
+}
+
+@Composable
+private fun Branding() {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(64.dp)
+                .background(PocketColors.AccentDim.copy(alpha = 0.5f), RoundedCornerShape(18.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("PA", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = PocketColors.Accent)
+        }
+        Spacer(Modifier.height(10.dp))
+        Text("Pocket AI", style = MaterialTheme.typography.headlineMedium, color = PocketColors.TextPrimary)
+        Text(
+            "Mobile AI development environment",
+            style = MaterialTheme.typography.bodySmall,
+            color = PocketColors.TextMuted,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -168,107 +222,33 @@ private fun AuthModeTabs(mode: AuthMode, onMode: (AuthMode) -> Unit) {
 }
 
 @Composable
-private fun StepIndicator(active: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        listOf("Mobile", "Code", "Profile").forEachIndexed { index, label ->
-            val done = index <= active
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .background(if (done) PocketColors.Accent else PocketColors.SurfaceRaised, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = PocketColors.TextPrimary)
-            }
-            Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (done) PocketColors.TextPrimary else PocketColors.TextMuted,
-            )
-            if (index < 2) Spacer(Modifier.width(6.dp))
-        }
-    }
-}
-
-@Composable
-private fun RegisterPhone(
-    phone: String,
-    loading: Boolean,
-    activityAvailable: Boolean,
-    onPhone: (String) -> Unit,
-    onSend: () -> Unit,
-) {
-    GlowCard(glow = true) {
-        StepIndicator(active = 0)
-        Spacer(Modifier.height(10.dp))
-        Text("Register with your phone", style = MaterialTheme.typography.titleMedium, color = PocketColors.TextPrimary)
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value = phone,
-            onValueChange = onPhone,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Mobile number") },
-            placeholder = { Text("+959123456789") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-            singleLine = true,
-            leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null, tint = PocketColors.Accent) },
-        )
-        Spacer(Modifier.height(12.dp))
-        PrimaryButton(text = "Send code", loading = loading, enabled = phone.isNotBlank() && activityAvailable, onClick = onSend)
-        if (!activityAvailable) {
-            Text("Phone sign-in needs an Activity host (unavailable here).", style = MaterialTheme.typography.labelSmall, color = PocketColors.StatusPending)
-        }
-    }
-}
-
-@Composable
-private fun RegisterCode(
-    phone: String,
-    code: String,
-    loading: Boolean,
-    onCode: (String) -> Unit,
-    onVerify: () -> Unit,
-    onEdit: () -> Unit,
-) {
-    GlowCard(glow = true) {
-        StepIndicator(active = 1)
-        Spacer(Modifier.height(10.dp))
-        Text("Enter SMS code", style = MaterialTheme.typography.titleMedium, color = PocketColors.TextPrimary)
-        Text("Sent to $phone", style = MaterialTheme.typography.bodySmall, color = PocketColors.TextMuted)
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value = code,
-            onValueChange = onCode,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("6-digit code") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-            singleLine = true,
-        )
-        Spacer(Modifier.height(12.dp))
-        PrimaryButton(text = "Verify code", loading = loading, enabled = code.isNotBlank(), onClick = onVerify)
-        TextButton(onClick = onEdit, modifier = Modifier.align(Alignment.End)) {
-            Text("Change number", color = PocketColors.Accent)
-        }
-    }
-}
-
-@Composable
-private fun ProfileSetup(
+private fun RegisterPanel(
+    email: String,
     nickname: String,
     password: String,
     tiktok: String,
     loading: Boolean,
+    onEmail: (String) -> Unit,
     onNickname: (String) -> Unit,
     onPassword: (String) -> Unit,
     onTiktok: (String) -> Unit,
-    onSave: () -> Unit,
+    onCreate: () -> Unit,
     onFollow: () -> Unit,
 ) {
     GlowCard(glow = true) {
-        StepIndicator(active = 2)
-        Spacer(Modifier.height(10.dp))
-        Text("Create your profile", style = MaterialTheme.typography.titleMedium, color = PocketColors.TextPrimary)
+        Text("Create your account", style = MaterialTheme.typography.titleMedium, color = PocketColors.TextPrimary)
         Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value = email,
+            onValueChange = onEmail,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Email") },
+            placeholder = { Text("you@example.com") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Outlined.Mail, contentDescription = null, tint = PocketColors.Accent) },
+        )
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = nickname,
             onValueChange = onNickname,
@@ -282,7 +262,7 @@ private fun ProfileSetup(
             value = password,
             onValueChange = onPassword,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Create password (min 6)") },
+            label = { Text("Password (min 6)") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             visualTransformation = PasswordVisualTransformation(),
@@ -297,35 +277,38 @@ private fun ProfileSetup(
             singleLine = true,
             leadingIcon = { Icon(Icons.Outlined.Public, contentDescription = null, tint = PocketColors.Accent) },
         )
-        Spacer(Modifier.height(6.dp))
         TextButton(onClick = onFollow) { Text("Follow $TIKTOK_HANDLE →", color = PocketColors.Accent) }
-        Spacer(Modifier.height(6.dp))
-        PrimaryButton(text = "Save profile", loading = loading, enabled = nickname.isNotBlank() && password.length >= 6, onClick = onSave)
+        PrimaryButton(
+            text = "Create account",
+            loading = loading,
+            enabled = email.contains("@") && nickname.isNotBlank() && password.length >= 6,
+            onClick = onCreate,
+        )
     }
 }
 
 @Composable
 private fun LoginPanel(
-    phone: String,
+    email: String,
     password: String,
     loading: Boolean,
     activityAvailable: Boolean,
-    onPhone: (String) -> Unit,
+    onEmail: (String) -> Unit,
     onPassword: (String) -> Unit,
     onLogin: () -> Unit,
     onGoogle: () -> Unit,
 ) {
     GlowCard(glow = true) {
-        Text("Login", style = MaterialTheme.typography.titleMedium, color = PocketColors.TextPrimary)
-        Spacer(Modifier.height(8.dp))
+        Text("Welcome back", style = MaterialTheme.typography.titleMedium, color = PocketColors.TextPrimary)
+        Spacer(Modifier.height(6.dp))
         OutlinedTextField(
-            value = phone,
-            onValueChange = onPhone,
+            value = email,
+            onValueChange = onEmail,
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Mobile number") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            label = { Text("Email") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
-            leadingIcon = { Icon(Icons.Outlined.Phone, contentDescription = null, tint = PocketColors.Accent) },
+            leadingIcon = { Icon(Icons.Outlined.Mail, contentDescription = null, tint = PocketColors.Accent) },
         )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
@@ -339,16 +322,17 @@ private fun LoginPanel(
             leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = PocketColors.Accent) },
         )
         Spacer(Modifier.height(12.dp))
-        PrimaryButton(text = "Login", loading = loading, enabled = phone.isNotBlank() && password.isNotBlank(), onClick = onLogin)
+        PrimaryButton(
+            text = "Login",
+            loading = loading,
+            enabled = email.contains("@") && password.isNotBlank(),
+            onClick = onLogin,
+        )
         Spacer(Modifier.height(10.dp))
         Text("— or —", style = MaterialTheme.typography.labelSmall, color = PocketColors.TextMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = onGoogle,
-            enabled = !loading && activityAvailable,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Outlined.Public, contentDescription = null, tint = PocketColors.Accent)
+        OutlinedButton(onClick = onGoogle, enabled = !loading && activityAvailable, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Outlined.Public, contentDescription = null, tint = PocketColors.Accent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Continue with Google")
         }
@@ -356,8 +340,8 @@ private fun LoginPanel(
 }
 
 @Composable
-private fun SignedInWidget(title: String, subtitle: String?, uid: String?) {
-    Column {
+private fun SignedInCard(title: String, subtitle: String?, uid: String?, onSignOut: () -> Unit) {
+    GlowCard(glow = true) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = PocketColors.StatusOnline)
             Spacer(Modifier.width(8.dp))
@@ -367,13 +351,6 @@ private fun SignedInWidget(title: String, subtitle: String?, uid: String?) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = PocketColors.TextPrimary)
         subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = PocketColors.TextSecondary) }
         uid?.let { Text("ID: $it", style = MaterialTheme.typography.labelSmall, color = PocketColors.TextMuted) }
-    }
-}
-
-@Composable
-private fun SignedInCard(title: String, subtitle: String?, uid: String?, onSignOut: () -> Unit) {
-    GlowCard(glow = true) {
-        SignedInWidget(title = title, subtitle = subtitle, uid = uid)
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
             Text("Sign out", color = PocketColors.Accent)
@@ -382,15 +359,14 @@ private fun SignedInCard(title: String, subtitle: String?, uid: String?, onSignO
 }
 
 @Composable
-private fun TikTokCard(onFollow: () -> Unit) {
-    SectionHeader(title = "Community")
+private fun TikTokFooter(onFollow: () -> Unit) {
     GlowCard(onClick = onFollow) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Public, contentDescription = null, tint = PocketColors.Accent)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("Follow $TIKTOK_HANDLE", style = MaterialTheme.typography.titleSmall, color = PocketColors.TextPrimary, fontWeight = FontWeight.SemiBold)
-                Text("Get updates and new skills on TikTok", style = MaterialTheme.typography.labelSmall, color = PocketColors.TextMuted)
+                Text("Updates & new skills on TikTok", style = MaterialTheme.typography.labelSmall, color = PocketColors.TextMuted)
             }
             Text("Open →", color = PocketColors.Accent, style = MaterialTheme.typography.labelMedium)
         }
@@ -402,7 +378,7 @@ private fun PrimaryButton(text: String, loading: Boolean, enabled: Boolean, onCl
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = Modifier.fillMaxWidth().height(42.dp),
+        modifier = Modifier.fillMaxWidth().height(44.dp),
     ) {
         if (loading) {
             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = PocketColors.TextOnAccent)

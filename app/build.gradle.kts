@@ -15,8 +15,8 @@ android {
         applicationId = "dev.pocketai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         buildConfigField("int", "MIN_SDK_VERSION", "$minSdk")
@@ -99,6 +99,7 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services)
     implementation(libs.googleid)
+    implementation(libs.coil.compose)
 
     testImplementation(libs.junit)
     testImplementation(libs.androidx.test.ext.junit)

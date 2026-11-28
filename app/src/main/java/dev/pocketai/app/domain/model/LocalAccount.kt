@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class LocalAccount(
-    val phone: String,
+    val email: String,
     val nickname: String,
     val tiktok: String,
     val passwordHash: String,
