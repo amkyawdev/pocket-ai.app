@@ -221,7 +221,7 @@ private fun QuickGrid(items: List<QuickItem>, onNavigate: (String) -> Unit) {
                         onClick = { onNavigate(item.route) },
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(imageVector = item.icon, contentDescription = null, tint = PocketColors.Accent, modifier = Modifier.size(22.dp))
+                        Icon(imageVector = item.icon, contentDescription = null, tint = PocketColors.Accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.height(8.dp))
                         Text(item.label, style = MaterialTheme.typography.titleSmall, color = PocketColors.TextPrimary)
                         Text(item.description, style = MaterialTheme.typography.labelSmall, color = PocketColors.TextMuted)

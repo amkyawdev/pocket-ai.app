@@ -64,7 +64,7 @@ private const val TIKTOK_HANDLE = "@amkyaw.dev1"
 private const val TIKTOK_URL = "https://www.tiktok.com/@amkyaw.dev1"
 
 @Composable
-fun AuthScreen(onBack: () -> Unit, container: AppContainer) {
+fun AuthScreen(onBack: (() -> Unit)?, container: AppContainer) {
     val vm: AuthViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
@@ -399,9 +399,13 @@ private fun TikTokCard(onFollow: () -> Unit) {
 
 @Composable
 private fun PrimaryButton(text: String, loading: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled && !loading, modifier = Modifier.fillMaxWidth()) {
+    Button(
+        onClick = onClick,
+        enabled = enabled && !loading,
+        modifier = Modifier.fillMaxWidth().height(42.dp),
+    ) {
         if (loading) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = PocketColors.TextOnAccent)
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = PocketColors.TextOnAccent)
         } else {
             Text(text)
         }

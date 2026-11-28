@@ -35,7 +35,7 @@ data class NavDestination(
 object BottomDestinations {
     val dashboard = NavDestination(Routes.DASHBOARD, "Home", Icons.Outlined.Dashboard)
     val playground = NavDestination(Routes.PLAYGROUND, "Playground", Icons.Outlined.SmartToy)
-    val terminal = NavDestination(Routes.TERMINAL, "Terminal", Icons.Outlined.Terminal)
+    val terminal = NavDestination(Routes.TERMINAL, "Termux", Icons.Outlined.Terminal)
     val mcp = NavDestination(Routes.MCP, "MCP", Icons.Outlined.Hub)
     val more = NavDestination(Routes.MORE, "More", Icons.Outlined.MoreHoriz)
 

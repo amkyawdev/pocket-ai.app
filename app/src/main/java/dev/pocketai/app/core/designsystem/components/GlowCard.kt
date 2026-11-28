@@ -25,7 +25,7 @@ fun GlowCard(
     modifier: Modifier = Modifier,
     glow: Boolean = false,
     onClick: (() -> Unit)? = null,
-    contentPadding: Dp = 14.dp,
+    contentPadding: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val borderColor = if (glow) PocketColors.Accent else PocketColors.AccentDim
