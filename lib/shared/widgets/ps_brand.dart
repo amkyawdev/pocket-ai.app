@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/colors.dart';
+import 'svg_icon.dart';
 
 /// Pocket Studio brand mark — an original gradient play/spark mark.
 class PsBrandMark extends StatelessWidget {
@@ -29,7 +30,7 @@ class PsBrandMark extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(Icons.bolt_rounded, size: size * 0.6, color: Colors.white),
+      child: SvgIcon('assets/svg/brand_mark.svg', size: size, fallback: Icons.bolt_rounded, color: Colors.white),
     );
   }
 }

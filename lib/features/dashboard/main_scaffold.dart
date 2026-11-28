@@ -83,6 +83,47 @@ class MainScaffold extends ConsumerWidget {
           ],
         ),
       ),
+      bottomNavigationBar: _PrimaryNav(location: location),
+    );
+  }
+}
+
+/// Mobile primary destinations (Design.md navigation).
+class _PrimaryNav extends StatelessWidget {
+  const _PrimaryNav({required this.location});
+
+  final String location;
+
+  static const _destinations = <(IconData, String, String)>[
+    (Icons.dashboard_outlined, 'Dashboard', GoRoutes.dashboard),
+    (Icons.theaters_outlined, 'Movie Recap', GoRoutes.movieRecap),
+    (Icons.movie_creation_outlined, 'Editor', GoRoutes.editor),
+    (Icons.movie_filter_outlined, 'Render', GoRoutes.render),
+    (Icons.settings_outlined, 'Settings', GoRoutes.settings),
+  ];
+
+  int get _index {
+    for (var i = 0; i < _destinations.length; i++) {
+      if (location.startsWith(_destinations[i].$3)) return i;
+    }
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NavigationBar(
+      selectedIndex: _index,
+      height: 64,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkSurface.withValues(alpha: 0.96)
+          : AppColors.lightSurface,
+      indicatorColor: AppColors.violet.withValues(alpha: 0.28),
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+      onDestinationSelected: (i) => context.go(_destinations[i].$3),
+      destinations: [
+        for (final (icon, label, _) in _destinations)
+          NavigationDestination(icon: Icon(icon), label: label),
+      ],
     );
   }
 }

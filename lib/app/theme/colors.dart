@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 
-/// Pocket Studio brand palette.
+/// Pocket Studio brand palette — matches Design.md.
 ///
-/// Dark: deep violet-navy surfaces with electric blue, violet, magenta and pink
-/// accents — a premium cinematic video-editing identity. Light: a clean, soft
-/// studio look that keeps the same accents legible on light surfaces.
+/// Deep near-black/navy base with violet, electric blue, magenta and pink
+/// accents. Light theme is a clean studio look with the same accents.
 class AppColors {
   AppColors._();
 
-  // ---- Dark palette -------------------------------------------------------
-  static const Color darkBackground = Color(0xFF0B0B14);
-  static const Color darkSurface = Color(0xFF15151F);
-  static const Color darkSurfaceHigh = Color(0xFF1E1E2C);
-  static const Color darkOutline = Color(0xFF2A2A3C);
-  static const Color darkText = Color(0xFFF4F4FA);
-  static const Color darkTextMuted = Color(0xFF9C9CAC);
+  // ---- Dark palette (Design.md) -------------------------------------------
+  static const Color darkBackground = Color(0xFF080610);
+  static const Color darkBackgroundAlt = Color(0xFF100B1D);
+  static const Color darkSurface = Color(0xFF171126);
+  static const Color darkSurfaceHigh = Color(0xFF211832);
+  static const Color darkOutline = Color(0xFF49305F);
+  static const Color darkActiveBorder = Color(0xFFA855F7);
+  static const Color darkText = Color(0xFFFFFFFF);
+  static const Color darkTextMuted = Color(0xFFB8AEC9);
+  static const Color darkTextFaint = Color(0xFF777087);
 
   // ---- Light palette ------------------------------------------------------
   static const Color lightBackground = Color(0xFFF7F7FC);
@@ -24,13 +26,14 @@ class AppColors {
   static const Color lightText = Color(0xFF171724);
   static const Color lightTextMuted = Color(0xFF5C5C6E);
 
-  // ---- Shared accents -----------------------------------------------------
-  static const Color electricBlue = Color(0xFF3D8BFF);
-  static const Color electricBlueBright = Color(0xFF6FB0FF);
-  static const Color violet = Color(0xFF7C4DFF);
-  static const Color violetBright = Color(0xFFB199FF);
-  static const Color magenta = Color(0xFFD62070);
-  static const Color pink = Color(0xFFFF4D9D);
+  // ---- Gradient accents (Design.md) ----------------------------------------
+  static const Color violet = Color(0xFF7C3AED);
+  static const Color violetBright = Color(0xFFA78BFA);
+  static const Color purple = Color(0xFF9333EA);
+  static const Color electricBlue = Color(0xFF3B82F6);
+  static const Color electricBlueBright = Color(0xFF93C5FD);
+  static const Color magenta = Color(0xFFE11D9A);
+  static const Color pink = Color(0xFFF43F9E);
   static const Color aqua = Color(0xFF22E0C8);
   static const Color amber = Color(0xFFFFB74D);
   static const Color danger = Color(0xFFFF5A6E);
@@ -42,10 +45,16 @@ class AppColors {
     pink,
   ];
 
-  /// A compact gradient used for auth hero art and brand glow.
+  /// Primary gradient for CTAs and active states.
+  static const List<Color> gradientPrimary = [
+    Color(0xFF7C3AED),
+    Color(0xFF9333EA),
+    Color(0xFFE11D9A),
+  ];
+
   static const List<Color> gradientAuth = [
-    Color(0xFF7C4DFF),
-    Color(0xFF3D8BFF),
-    Color(0xFFD62070),
+    Color(0xFF7C3AED),
+    Color(0xFF3B82F6),
+    Color(0xFFE11D9A),
   ];
 }

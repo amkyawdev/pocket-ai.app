@@ -9,6 +9,7 @@ import '../../core/utils/time_format.dart';
 import '../../shared/models/project.dart';
 import '../../shared/widgets/glow_card.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
+import '../../shared/widgets/ps_status_badge.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/state_views.dart';
 
@@ -63,8 +64,9 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 22),
-          SectionHeader(title: 'Quick actions', trailing: _DemoPill()),
-          _QuickActions(),
+          SectionHeader(title: 'Quick tools', trailing: _DemoPill()),
+          const SizedBox(height: 4),
+          _QuickTools(),
           const SizedBox(height: 22),
           SectionHeader(
             title: 'Recent projects',
@@ -146,30 +148,34 @@ class _PlayButton extends StatelessWidget {
   }
 }
 
-class _QuickActions extends StatelessWidget {
+class _QuickTools extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final actions = [
-      (Icons.auto_awesome_rounded, 'Generate recap', GoRoutes.recap),
-      (Icons.movie_creation_outlined, 'Edit', GoRoutes.editor),
-      (Icons.subtitles_outlined, 'Subtitles', GoRoutes.subtitles),
-      (Icons.movie_filter_outlined, 'Render', GoRoutes.render),
+    const tools = [
+      (Icons.auto_awesome_rounded, 'AI Recap', GoRoutes.recap),
+      (Icons.movie_creation_outlined, 'Video Editor', GoRoutes.editor),
+      (Icons.translate_rounded, 'Subtitle Translator', GoRoutes.subtitles),
+      (Icons.auto_fix_high_rounded, 'Motion Effects', GoRoutes.movieEffects),
+      (Icons.animation_outlined, 'Script Animation', GoRoutes.movieScript),
+      (Icons.movie_filter_outlined, 'Video Renderer', GoRoutes.render),
     ];
-    return Row(
+    return GridView.count(
+      crossAxisCount: 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 1.15,
       children: [
-        for (final (icon, label, route) in actions) ...[
-          Expanded(
-            child: _QuickActionTile(icon: icon, label: label, route: route),
-          ),
-          const SizedBox(width: 8),
-        ],
+        for (final (icon, label, route) in tools)
+          _QuickToolTile(icon: icon, label: label, route: route),
       ],
     );
   }
 }
 
-class _QuickActionTile extends StatelessWidget {
-  const _QuickActionTile({
+class _QuickToolTile extends StatelessWidget {
+  const _QuickToolTile({
     required this.icon,
     required this.label,
     required this.route,
@@ -183,26 +189,29 @@ class _QuickActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Material(
-      color: theme.colorScheme.surfaceContainerHighest,
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: () => context.go(route),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-          child: Column(
-            children: [
-              Icon(icon, size: 22, color: AppColors.electricBlue),
-              const SizedBox(height: 6),
-              Text(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 22, color: AppColors.electricBlue),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
                 label,
                 maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -242,7 +251,7 @@ class _ProjectCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      _StatusChip(status: project.status),
+                      PsStatusBadge(status: project.status),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -277,37 +286,6 @@ class _ProjectCard extends StatelessWidget {
     'transcript' => 'Transcript',
     _ => 'Local',
   };
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.status});
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    final (color, label) = switch (status) {
-      'generating' => (AppColors.amber, 'Generating'),
-      'rendering' => (AppColors.electricBlue, 'Rendering'),
-      'error' => (AppColors.danger, 'Error'),
-      'exported' => (AppColors.aqua, 'Exported'),
-      _ => (AppColors.violetBright, 'Ready'),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
 }
 
 class _DemoPill extends StatelessWidget {

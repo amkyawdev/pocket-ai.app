@@ -46,20 +46,37 @@ class PsButton extends StatelessWidget {
     );
     final enabled = onPressed != null && !loading;
 
-    Widget body = switch (_style) {
-      0 => FilledButton(
-        onPressed: enabled ? onPressed : null,
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 50),
-          backgroundColor: AppColors.electricBlue,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: theme.disabledColor.withValues(alpha: 0.3),
-          shape: shape,
-          elevation: 0,
+    Widget body;
+    if (_style == 0) {
+      // Primary → brand gradient CTA.
+      body = Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: const LinearGradient(colors: AppColors.gradientPrimary),
+            boxShadow: enabled
+                ? [
+                    BoxShadow(
+                      color: AppColors.violet.withValues(alpha: 0.32),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                : null,
+          ),
+          child: InkWell(
+            onTap: enabled ? onPressed : null,
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              height: 50,
+              child: Center(child: _content(theme, lightText: true)),
+            ),
+          ),
         ),
-        child: _content(theme, lightText: true),
-      ),
-      1 => OutlinedButton(
+      );
+    } else if (_style == 1) {
+      body = OutlinedButton(
         onPressed: enabled ? onPressed : null,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 50),
@@ -68,8 +85,9 @@ class PsButton extends StatelessWidget {
           shape: shape,
         ),
         child: _content(theme),
-      ),
-      _ => TextButton(
+      );
+    } else {
+      body = TextButton(
         onPressed: enabled ? onPressed : null,
         style: TextButton.styleFrom(
           minimumSize: const Size(0, 48),
@@ -77,8 +95,8 @@ class PsButton extends StatelessWidget {
           shape: shape,
         ),
         child: _content(theme),
-      ),
-    };
+      );
+    }
 
     if (!expand) return SizedBox(width: 150, child: body);
     return body;
