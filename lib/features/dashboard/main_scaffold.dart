@@ -108,7 +108,7 @@ class _PrimaryNav extends StatelessWidget {
       backgroundColor: Theme.of(context).brightness == Brightness.dark
           ? AppColors.darkSurface.withValues(alpha: 0.96)
           : AppColors.lightSurface,
-      indicatorColor: AppColors.violet.withValues(alpha: 0.28),
+      indicatorColor: AppColors.magenta.withValues(alpha: 0.22),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       onDestinationSelected: (i) => context.go(_destinations[i].$3),
       destinations: [
