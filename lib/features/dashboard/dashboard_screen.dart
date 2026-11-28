@@ -20,7 +20,6 @@ class DashboardScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final projects = ref.watch(projectsProvider);
     final user = ref.watch(authStateProvider).user;
     final name = (user?.displayName?.isNotEmpty ?? false)
