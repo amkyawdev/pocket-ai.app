@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
 import '../../shared/models/project.dart';
+import '../../shared/models/movie_recap.dart';
 import '../../shared/models/render.dart';
 import '../../shared/widgets/compact_action_button.dart';
 import '../../shared/widgets/demo_banner.dart';
@@ -15,7 +16,8 @@ import '../../shared/widgets/ps_button.dart';
 import 'render_controller.dart';
 
 class RenderScreen extends ConsumerStatefulWidget {
-  const RenderScreen({super.key});
+  const RenderScreen({super.key, this.editorProject});
+  final MovieRecapProject? editorProject;
 
   @override
   ConsumerState<RenderScreen> createState() => _RenderScreenState();
@@ -23,13 +25,26 @@ class RenderScreen extends ConsumerStatefulWidget {
 
 class _RenderScreenState extends ConsumerState<RenderScreen> {
   @override
+  void initState() {
+    super.initState();
+    final project = widget.editorProject;
+    if (project != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(renderControllerProvider.notifier).setEditorProject(project);
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final projects = ref.watch(projectsProvider);
     final state = ref.watch(renderControllerProvider);
+    final projects = widget.editorProject == null
+        ? ref.watch(projectsProvider)
+        : AsyncValue<List<Project>>.data(state.projects);
     final controller = ref.read(renderControllerProvider.notifier);
 
     projects.whenData((list) {
-      if (!identical(list, state.projects)) {
+      if (widget.editorProject == null && !identical(list, state.projects)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) controller.setProjects(list);
         });
@@ -43,7 +58,8 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
           text:
               'FFmpeg export requires a valid local source video and a supported '
               'device. Editor subtitle files and watermark are not included in '
-              'this render flow.',
+              'this render flow. Supported effects and trim are passed for '
+              'the current editor project.',
         ),
         const SizedBox(height: 14),
         if (projects.isLoading)
@@ -56,6 +72,8 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
             message: 'Could not load projects: ${projects.error}',
             onRetry: () => ref.invalidate(projectsProvider),
           )
+        else if (widget.editorProject != null)
+          GlowCard(child: Text('Editor project: ${widget.editorProject!.title}'))
         else
         _ProjectSelector(
           projects: state.projects,

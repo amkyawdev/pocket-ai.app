@@ -4,6 +4,7 @@ import '../../core/storage/file_locations.dart';
 import '../../services/render/render_service.dart' as svc;
 import '../../services/render/ffmpeg_command_builder.dart';
 import '../../shared/models/project.dart';
+import '../../shared/models/movie_recap.dart';
 import '../../shared/models/render.dart';
 
 enum RenderPhase { idle, running, done, cancelled, error }
@@ -69,8 +70,36 @@ class RenderController extends StateNotifier<RenderState> {
   final svc.RenderService _render;
   final FileLocations _locations;
   svc.RenderController? _active;
+  MovieRecapProject? _editorProject;
+
+  void setEditorProject(MovieRecapProject project) {
+    if (state.busy) return;
+    _editorProject = project;
+    final now = DateTime.now();
+    final item = Project(
+      id: project.id,
+      title: project.title,
+      source: project.sourcePath,
+      sourceType: 'video',
+      status: project.status,
+      createdAt: project.createdAt ?? now,
+      updatedAt: project.updatedAt ?? now,
+      durationSec: (project.media?.durationMs ?? 0) / 1000,
+    );
+    state = state.copyWith(
+      projects: [item],
+      selectedProject: item,
+      preset: state.preset.copyWith(speed: project.speed),
+      phase: RenderPhase.idle,
+      clearOutput: true,
+      clearError: true,
+      clearLog: true,
+    );
+  }
 
   void setProjects(List<Project> projects) {
+    if (state.busy) return;
+    _editorProject = null;
     if (identical(projects, state.projects)) return;
     Project? selected;
     for (final project in projects) {
@@ -116,7 +145,9 @@ class RenderController extends StateNotifier<RenderState> {
       locations: _locations,
       inputVideoPath: project.source,
       durationMs: ((project.durationSec ?? 0) * 1000).round(),
-      effects: const [],
+      effects: _editorProject?.effects ?? const [],
+      trimStartMs: _editorProject?.trimStartMs ?? 0,
+      trimEndMs: _editorProject?.trimEndMs ?? 0,
     );
     _active = controller;
 

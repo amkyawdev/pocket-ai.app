@@ -136,7 +136,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 icon: Icons.ios_share_rounded,
                 label: 'Export',
                 active: true,
-                onPressed: () => context.go(GoRoutes.render),
+                onPressed: project?.sourcePath == null ? null : () => context.go(GoRoutes.render, extra: project),
               ),
             ],
           ),
@@ -172,7 +172,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             onSubtitles: _openSubtitles,
             onTrim: () => setState(() => _showTrim = !_showTrim),
             trimOpen: _showTrim,
-            onExport: () => context.go(GoRoutes.render),
+            onExport: project?.sourcePath == null ? null : () => context.go(GoRoutes.render, extra: project),
           ),
         ),
         if (_showTrim)
@@ -518,7 +518,7 @@ class _TimelineStrip extends StatelessWidget {
 class _ToolRail extends StatelessWidget {
   const _ToolRail({required this.onSubtitles, required this.onExport, required this.onTrim, required this.trimOpen});
   final VoidCallback onSubtitles;
-  final VoidCallback onExport;
+  final VoidCallback? onExport;
   final VoidCallback onTrim;
   final bool trimOpen;
 
