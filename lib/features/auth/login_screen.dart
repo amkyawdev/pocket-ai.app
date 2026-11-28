@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../core/utils/validators.dart';
 import '../../shared/widgets/ps_button.dart';
+import '../../shared/widgets/ps_brand.dart';
 import 'auth_background.dart';
 import 'auth_switch_tabs.dart';
 
@@ -80,10 +81,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                const Center(child: PsBrandMark(size: 48, borderRadius: 14)),
+                const SizedBox(height: 18),
                 AuthSwitchTabs(selectedIndex: 1),
                 const SizedBox(height: 16),
                 Text(
                   'Welcome back',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -91,6 +95,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Log in to continue to your studio.',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),

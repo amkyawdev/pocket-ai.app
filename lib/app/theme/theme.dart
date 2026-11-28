@@ -51,7 +51,7 @@ ThemeData buildPsTheme({required bool dark}) {
         seedColor: AppColors.violet,
         brightness: isDark ? Brightness.dark : Brightness.light,
       ).copyWith(
-        primary: AppColors.electricBlue,
+        primary: AppColors.violet,
         onPrimary: Colors.white,
         secondary: AppColors.violet,
         onSecondary: Colors.white,
@@ -96,7 +96,7 @@ ThemeData buildPsTheme({required bool dark}) {
     ),
     focusedBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: AppColors.electricBlue, width: 1.6),
+      borderSide: const BorderSide(color: AppColors.violet, width: 1.6),
     ),
     errorBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),

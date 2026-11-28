@@ -7,6 +7,7 @@ import '../../app/theme/colors.dart';
 import '../../core/utils/validators.dart';
 import '../../shared/widgets/demo_banner.dart';
 import '../../shared/widgets/ps_button.dart';
+import '../../shared/widgets/ps_brand.dart';
 import 'auth_background.dart';
 import 'auth_switch_tabs.dart';
 
@@ -87,10 +88,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                const Center(child: PsBrandMark(size: 48, borderRadius: 14)),
+                const SizedBox(height: 18),
                 AuthSwitchTabs(selectedIndex: 0),
                 const SizedBox(height: 16),
                 Text(
                   'Create your account',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -98,6 +102,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Register with your email — no phone number needed.',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),

@@ -74,14 +74,14 @@ class MovieVideoImportScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Upload Video or Paste Link',
+                  'Choose a video',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'MP4, MOV, MKV supported',
+                  'MP4, MOV, M4V, 3GP and more',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
                   ),
@@ -142,34 +142,6 @@ class MovieVideoImportScreen extends ConsumerWidget {
               'the file or a transcript instead.',
         ),
         const SizedBox(height: 16),
-        PsSectionHeader(
-          title: 'Sample videos',
-          trailing: TextButton(
-            onPressed: pick,
-            child: const Text('Choose file'),
-          ),
-        ),
-        SizedBox(
-          height: 78,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              for (var i = 0; i < 4; i++)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: pick,
-                    child: PlaceholderThumbnail(
-                      width: 120,
-                      height: 72,
-                      seed: i,
-                      label: 'Sample ${i + 1}',
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
         if (project != null) ...[
           const SizedBox(height: 18),
           PsSectionHeader(title: 'Current project'),
