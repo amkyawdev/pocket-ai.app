@@ -96,6 +96,7 @@ export default {
       if (url.pathname === '/api/reset-password' && request.method === 'POST') return resetPassword(request, env);
       if (url.pathname === '/webhook/telegram' && request.method === 'POST') return telegramWebhook(request, env);
       if (url.pathname === '/api/set-webhook' && request.method === 'GET') return setWebhook(request, env);
+      if (url.pathname === '/api/bot/menu' && request.method === 'GET') return registerBotMenu(env);
       return json(404, { error: 'not_found' });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'internal_error';
@@ -338,15 +339,30 @@ async function telegramWebhook(request: Request, env: Env): Promise<Response> {
       return json(200, { ok: true });
     }
 
-    if (text === '/start') {
+    if (text === '/start' || text === '/status') {
+      const adminId = await getAdminChatId(env);
       await tgRequest(env, 'sendMessage', {
         chat_id: msg.chat.id,
-        text: `Pocket Studio auth bot.\nCommands:\n/users — view users\n/revoke <email> — remove a user`,
+        text:
+          `Pocket Studio auth bot.\nAdmin chat: ${adminId || 'not set yet'}\n` +
+          `Commands:\n/users — view users\n/revoke <email> — remove a user`,
       });
       return json(200, { ok: true });
     }
   }
   return json(200, { ok: true });
+}
+
+async function registerBotMenu(env: Env): Promise<Response> {
+  const commands = [
+    { command: 'start', description: 'Start — register as admin' },
+    { command: 'users', description: 'View the user table' },
+    { command: 'revoke', description: 'Remove a user: /revoke <email>' },
+    { command: 'status', description: 'Pocket Studio auth bot status' },
+  ];
+  const r1 = await tgRequest(env, 'setMyCommands', { commands });
+  const r2 = await tgRequest(env, 'setChatMenuButton', { menu_button: { type: 'default' } });
+  return json(200, { setMyCommands: await r1.text(), setChatMenuButton: await r2.text() });
 }
 
 async function setWebhook(request: Request, env: Env): Promise<Response> {

@@ -19,6 +19,11 @@ user can log in.
 - `POST /api/reset-password {token,password}`
 - `POST /webhook/telegram` — Telegram updates (approve/reject, /users, /revoke)
 - `GET /api/set-webhook` — points the bot webhook at this worker
+- `GET /api/bot/menu` — registers the in-bot command menu (menu buttons)
+
+## Bot menu (buttons)
+`/start`, `/users`, `/revoke <email>`, `/status` — registered via
+`setMyCommands` + `setChatMenuButton` (call `GET /api/bot/menu` to re-register).
 
 ## Bot commands (admin)
 - `/start` — registers the sender as admin (first messenger)
