@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -32,7 +33,8 @@ android {
             )
         }
         debug {
-            applicationIdSuffix = ".debug"
+            // Same applicationId as release so the Firebase client in
+            // google-services.json (package dev.pocketai.app) matches every variant.
             versionNameSuffix = "-debug"
         }
     }
