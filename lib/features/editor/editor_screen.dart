@@ -31,6 +31,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   String? _loadedPath;
   RangeValues? _trimDraft;
   bool _showTrim = false;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -47,36 +48,40 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   Future<void> _openVideo(String path) async {
-    if (_loadedPath == path) return;
+    if (!mounted || _loadedPath == path) return;
+    final generation = ++_loadGeneration;
     setState(() {
       _initializing = true;
       _error = null;
     });
+    VideoPlayerController? next;
     try {
-      final f = File(path);
-      if (await f.exists()) {
-        await _video?.dispose();
-        final controller = VideoPlayerController.file(f);
-        await controller.initialize();
-        controller.addListener(_onTick);
-        await controller.setLooping(true);
-        if (!mounted) return;
-        setState(() {
-          _video = controller;
-          _loadedPath = path;
-          _initializing = false;
-        });
-      } else {
-        setState(() {
-          _initializing = false;
-          _error = 'Video file not found. Import a video in Auto Recap.';
-        });
+      final file = File(path);
+      if (!await file.exists()) {
+        throw Exception('Video file not found. Choose another video.');
       }
-    } catch (e) {
+      next = VideoPlayerController.file(file);
+      await next.initialize();
+      await next.setLooping(true);
+      if (!mounted || generation != _loadGeneration) {
+        await next.dispose();
+        return;
+      }
+      final previous = _video;
+      previous?.removeListener(_onTick);
+      next.addListener(_onTick);
+      setState(() {
+        _video = next;
+        _loadedPath = path;
+        _initializing = false;
+      });
+      await previous?.dispose();
+    } catch (error) {
+      await next?.dispose();
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _initializing = false;
-        _error =
-            'Could not open video: ${e.toString().replaceFirst('Exception: ', '')}';
+        _error = 'Could not open video: ${error.toString().replaceFirst('Exception: ', '')}';
       });
     }
   }
@@ -88,7 +93,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   Future<void> _pickVideo() async {
     final controller = ref.read(movieRecapControllerProvider.notifier);
     final ok = await controller.importVideo();
-    if (ok) {
+    if (ok && mounted) {
       final project = ref.read(movieRecapControllerProvider).current;
       if (project?.sourcePath != null) await _openVideo(project!.sourcePath!);
     }
@@ -96,6 +101,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   void dispose() {
+    _loadGeneration++;
     _video?.removeListener(_onTick);
     _video?.dispose();
     super.dispose();
@@ -144,7 +150,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             child: _buildPreview(context),
           ),
         ),
-        // Transport
+        if (_error != null && _video != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+          ),
+        // Playback controls
         _Transport(video: _video, onPick: _pickVideo),
         // Timeline strip
         _TimelineStrip(
@@ -387,56 +398,63 @@ class _Transport extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ready = video != null && video!.value.isInitialized;
-    final pos = ready ? video!.value.position : Duration.zero;
-    final dur = ready ? video!.value.duration : Duration.zero;
+    final position = ready ? video!.value.position.inMilliseconds : 0;
+    final duration = ready ? video!.value.duration.inMilliseconds : 0;
+    void seekBy(int delta) {
+      if (!ready) return;
+      final target = (position + delta).clamp(0, duration);
+      video!.seekTo(Duration(milliseconds: target));
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
+      child: Column(
         children: [
-          IconButton(
-            onPressed: ready
-                ? () => video!.seekTo(pos - const Duration(seconds: 10))
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Back 10 seconds',
+                onPressed: ready ? () => seekBy(-10000) : null,
+                icon: const Icon(Icons.replay_10_rounded),
+              ),
+              IconButton(
+                tooltip: ready && video!.value.isPlaying ? 'Pause' : 'Play',
+                onPressed: ready
+                    ? () => video!.value.isPlaying ? video!.pause() : video!.play()
+                    : null,
+                icon: Icon(
+                  ready && video!.value.isPlaying
+                      ? Icons.pause_circle_filled_rounded
+                      : Icons.play_circle_fill_rounded,
+                  size: 36,
+                  color: ready ? AppColors.violetBright : null,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Forward 10 seconds',
+                onPressed: ready ? () => seekBy(10000) : null,
+                icon: const Icon(Icons.forward_10_rounded),
+              ),
+              Expanded(
+                child: Text(
+                  '${TimeFormat.clock(position)} / ${TimeFormat.clock(duration)}',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Choose video',
+                onPressed: onPick,
+                icon: const Icon(Icons.video_library_outlined),
+              ),
+            ],
+          ),
+          Slider(
+            value: position.clamp(0, duration).toDouble(),
+            max: duration > 0 ? duration.toDouble() : 1,
+            onChanged: ready && duration > 0
+                ? (v) => video!.seekTo(Duration(milliseconds: v.round()))
                 : null,
-            icon: const Icon(Icons.replay_10_rounded),
-          ),
-          IconButton(
-            onPressed: ready
-                ? () => video!.value.isPlaying ? video!.pause() : video!.play()
-                : null,
-            icon: Icon(
-              ready && video!.value.isPlaying
-                  ? Icons.pause_rounded
-                  : Icons.play_arrow_rounded,
-              size: 30,
-            ),
-          ),
-          IconButton(
-            onPressed: ready
-                ? () => video!.seekTo(pos + const Duration(seconds: 10))
-                : null,
-            icon: const Icon(Icons.forward_10_rounded),
-          ),
-          Text(
-            '${TimeFormat.clock(pos.inMilliseconds)} / ${TimeFormat.clock(dur.inMilliseconds)}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const Spacer(),
-          Flexible(
-            child: ready
-                ? Slider(
-                    value: pos.inMilliseconds
-                        .clamp(0, dur.inMilliseconds)
-                        .toDouble(),
-                    max: dur.inMilliseconds.toDouble().clamp(
-                      1,
-                      double.infinity,
-                    ),
-                    onChanged: (v) =>
-                        video!.seekTo(Duration(milliseconds: v.round())),
-                  )
-                : const SizedBox.shrink(),
           ),
         ],
       ),

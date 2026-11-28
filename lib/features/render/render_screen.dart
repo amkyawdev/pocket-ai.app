@@ -28,24 +28,42 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
     final state = ref.watch(renderControllerProvider);
     final controller = ref.read(renderControllerProvider.notifier);
 
-    projects.whenData((list) => controller.setProjects(list));
+    projects.whenData((list) {
+      if (!identical(list, state.projects)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) controller.setProjects(list);
+        });
+      }
+    });
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         const DemoBanner(
           text:
-              'Demo renderer: progress is simulated and no real video is '
-              'encoded. Wire a real FFmpeg binary (docs/render.md) for export.',
+              'FFmpeg export requires a valid local source video and a supported '
+              'device. Editor subtitle files and watermark are not included in '
+              'this render flow.',
         ),
         const SizedBox(height: 14),
+        if (projects.isLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (projects.hasError)
+          ErrorState(
+            message: 'Could not load projects: ${projects.error}',
+            onRetry: () => ref.invalidate(projectsProvider),
+          )
+        else
         _ProjectSelector(
           projects: state.projects,
           selected: state.selectedProject,
           onChanged: controller.selectProject,
           onNew: () => context.go(GoRoutes.recap),
         ),
-        if (state.selectedProject == null) ...[
+        if (!projects.isLoading && !projects.hasError && state.selectedProject == null) ...[
           const SizedBox(height: 16),
           EmptyState(
             icon: Icons.movie_filter_outlined,
@@ -54,7 +72,7 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
             actionLabel: 'Go to Generate Recap',
             onAction: () => context.go(GoRoutes.recap),
           ),
-        ] else ...[
+        ] else if (!projects.isLoading && !projects.hasError && state.selectedProject != null) ...[
           const SizedBox(height: 16),
           _PresetPanel(
             preset: state.preset,
@@ -186,7 +204,7 @@ class _PresetPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          _Label('Subtitle style'),
+          _Label('Subtitle style (not applied by this renderer)'),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,
@@ -195,17 +213,16 @@ class _PresetPanel extends StatelessWidget {
                 ChoiceChip(
                   label: Text(style),
                   selected: preset.subtitleStyle == style,
-                  onSelected: (_) =>
-                      onChanged(preset.copyWith(subtitleStyle: style)),
+                  onSelected: null,
                 ),
             ],
           ),
           const SizedBox(height: 14),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Include logo watermark'),
-            value: preset.includeLogo,
-            onChanged: (v) => onChanged(preset.copyWith(includeLogo: v)),
+            title: const Text('Logo watermark (not available)'),
+            value: false,
+            onChanged: null,
           ),
           const SizedBox(height: 4),
           _Label('Playback speed'),
@@ -279,7 +296,7 @@ class _PreviewPane extends StatelessWidget {
               ),
             ),
             child: const Icon(
-              Icons.play_arrow_rounded,
+              Icons.tune_rounded,
               color: Colors.white,
               size: 26,
             ),
@@ -297,8 +314,7 @@ class _PreviewPane extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${preset.quality} • ${preset.subtitleStyle} subtitles • '
-                  '${preset.speed}× • ${preset.includeLogo ? 'logo' : 'no logo'}',
+                  '${preset.quality} • ${preset.speed}× • subtitle / watermark unavailable',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
@@ -378,8 +394,7 @@ class _ProgressCard extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Demo export manifest written to ${state.outputPath}. '
-                    'No real video was encoded.',
+                    'FFmpeg reported success. Output: ${state.outputPath}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.aqua,
                     ),
@@ -417,8 +432,8 @@ class _ProgressCard extends ConsumerWidget {
               else
                 PsButton.primary(
                   label: state.phase == RenderPhase.done
-                      ? 'Run demo again'
-                      : 'Run demo render',
+                      ? 'Render again'
+                      : 'Start render',
                   icon: Icons.movie_filter_outlined,
                   expand: false,
                   onPressed: state.selectedProject == null
@@ -456,7 +471,7 @@ class _CommandPreview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'FFmpeg command (what a wired renderer would run)',
+          'Illustrative FFmpeg command (actual settings may differ)',
           style: theme.textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.w700,
           ),

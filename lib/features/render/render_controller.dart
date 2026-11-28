@@ -41,6 +41,7 @@ class RenderState {
     String? log,
     bool clearLog = false,
     String? outputPath,
+    bool clearOutput = false,
     String? error,
     bool clearError = false,
   }) => RenderState(
@@ -52,7 +53,7 @@ class RenderState {
     phase: phase ?? this.phase,
     progress: progress ?? this.progress,
     log: clearLog ? '' : (log ?? this.log),
-    outputPath: outputPath ?? this.outputPath,
+    outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
     error: clearError ? null : (error ?? this.error),
   );
 }
@@ -70,12 +71,19 @@ class RenderController extends StateNotifier<RenderState> {
   svc.RenderController? _active;
 
   void setProjects(List<Project> projects) {
-    final valid = projects.any((p) => p.id == state.selectedProject?.id);
+    if (identical(projects, state.projects)) return;
+    Project? selected;
+    for (final project in projects) {
+      if (project.id == state.selectedProject?.id) {
+        selected = project;
+        break;
+      }
+    }
+    selected ??= projects.isNotEmpty ? projects.first : null;
     state = state.copyWith(
       projects: projects,
-      selectedProject: valid
-          ? state.selectedProject
-          : (projects.isNotEmpty ? projects.first : null),
+      selectedProject: selected,
+      clearSelected: selected == null,
     );
   }
 
@@ -98,7 +106,7 @@ class RenderController extends StateNotifier<RenderState> {
       progress: 0,
       clearLog: true,
       clearError: true,
-      outputPath: null,
+      clearOutput: true,
     );
 
     final controller = _render.start(
