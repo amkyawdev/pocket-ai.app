@@ -25,6 +25,7 @@ class _MovieScriptScreenState extends ConsumerState<MovieScriptScreen> {
   int _tab = 0;
   final _transcript = TextEditingController();
   bool _busy = false;
+  String? _transcriptProjectId;
 
   @override
   void dispose() {
@@ -71,6 +72,10 @@ class _MovieScriptScreenState extends ConsumerState<MovieScriptScreen> {
       );
     }
 
+    if (_transcriptProjectId != project.id) {
+      _transcriptProjectId = project.id;
+      _transcript.text = project.transcript ?? '';
+    }
     final script = project.script;
     final narration =
         script?.scenes
@@ -182,7 +187,7 @@ class _MovieScriptScreenState extends ConsumerState<MovieScriptScreen> {
                 const SizedBox(height: 14),
                 PsSectionHeader(title: 'Source transcript'),
                 TextField(
-                  controller: _transcript..text = project.transcript ?? '',
+                  controller: _transcript,
                   minLines: 3,
                   maxLines: 6,
                   decoration: const InputDecoration(
@@ -200,7 +205,7 @@ class _MovieScriptScreenState extends ConsumerState<MovieScriptScreen> {
                       ? null
                       : () async {
                           await controller.updateTranscript(_transcript.text);
-                          await _generate(context, demo: false);
+                          if (context.mounted) await _generate(context, demo: false);
                         },
                 ),
                 const SizedBox(height: 10),
@@ -242,9 +247,9 @@ class _MovieScriptScreenState extends ConsumerState<MovieScriptScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: PsButton.primary(
-              label: 'Continue to Subtitles',
+              label: 'Continue to Editor',
               icon: Icons.arrow_forward_rounded,
-              onPressed: () => context.go(GoRoutes.movieSubtitles),
+              onPressed: () => context.go(GoRoutes.editor),
             ),
           ),
         ),

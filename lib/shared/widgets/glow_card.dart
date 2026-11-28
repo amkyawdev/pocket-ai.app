@@ -34,7 +34,11 @@ class GlowCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: base,
         borderRadius: borderRadius,
-        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: theme.brightness == Brightness.dark
+              ? AppColors.violet.withValues(alpha: glow ? 0.65 : 0.24)
+              : theme.dividerColor.withValues(alpha: 0.5),
+        ),
         boxShadow: glow
             ? [
                 BoxShadow(

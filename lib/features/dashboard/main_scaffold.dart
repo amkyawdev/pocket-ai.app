@@ -91,6 +91,9 @@ class _PrimaryNav extends StatelessWidget {
   ];
 
   int get _index {
+    if (location.startsWith('/app/movie-')) return 2;
+    if (location == GoRoutes.subtitles || location == GoRoutes.render) return 1;
+    if (location == GoRoutes.apiKeys || location == GoRoutes.about || location == GoRoutes.docs || location == GoRoutes.admin) return 3;
     for (var i = 0; i < _destinations.length; i++) {
       if (location.startsWith(_destinations[i].$3)) return i;
     }
@@ -105,7 +108,7 @@ class _PrimaryNav extends StatelessWidget {
       backgroundColor: Theme.of(context).brightness == Brightness.dark
           ? AppColors.darkSurface.withValues(alpha: 0.96)
           : AppColors.lightSurface,
-      indicatorColor: AppColors.violet.withValues(alpha: 0.28),
+      indicatorColor: AppColors.magenta.withValues(alpha: 0.22),
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       onDestinationSelected: (i) => context.go(_destinations[i].$3),
       destinations: [

@@ -136,6 +136,7 @@ final movieRecapControllerProvider =
         repository: MovieRecapRepository(ref.watch(jsonStoreProvider)),
         recapService: ref.watch(recapServiceProvider),
         subtitleRepository: ref.watch(subtitleRepositoryProvider),
+        renderService: ref.watch(renderServiceProvider),
         locations: ref.watch(locationsProvider),
       ),
     );

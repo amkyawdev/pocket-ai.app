@@ -5,9 +5,8 @@ with **Flutter**. It turns footage into cinematic recaps: generate recap
 scripts from transcripts, edit in a multi-track studio, manage subtitles, and
 export 9:16 / 16:9 / 1:1 / 4:5 videos.
 
-> Status: **foundation build (v0.1.0)**. Nothing is presented as working that
-> is not implemented and tested. Demo/mock paths are clearly labelled and never
-> masquerade as real remote processing.
+> Status: **development build**. Android export and the experimental Media3
+> bridge require build and device testing; do not assume all features work.
 
 ---
 
@@ -28,8 +27,8 @@ export 9:16 / 16:9 / 1:1 / 4:5 videos.
   OpenAI-compatible; each adapter implements its own wire format.
 - **On-device organized storage**: `media/`, `documents/`, `subtitles/`,
   `scripts/`, `projects/`, `output/` (Android render goal: `Movies/pocketrecap`).
-- **FFmpeg render pipeline** isolated behind `RenderService` with an honest
-  demo renderer (writes a manifest, not a pretend video).
+- **FFmpeg render pipeline** behind `RenderService`; actual encoding depends on
+  device support and requires testing. An Android Media3 bridge is experimental.
 
 ## Screens
 
@@ -39,8 +38,8 @@ export 9:16 / 16:9 / 1:1 / 4:5 videos.
 | Dashboard | `/app/dashboard` | Recent projects, New Recap, quick actions, drawer |
 | Generate Recap | `/app/recap` | YouTube/TikTok URL, local upload, transcript; model + language; script |
 | **Automatic Movie Recap** | `/app/movie-recap` | Full movie recap engine (below) |
-| Editing Studio | `/app/editor` | Multi-track timeline, play/seek, trim/split/cut, undo/redo, filters, speed |
-| Subtitles | `/app/subtitles` | SRT/TXT import, cue editing, sync, AI translation, export |
+| Editing Studio | `/app/editor` | Video preview, seeking, trim/speed settings and subtitle panel; feature support varies |
+| Subtitles | Editor panel and `/app/subtitles` | SRT/TXT cue editing and SRT export; project persistence/video burn-in not yet wired |
 | Render | `/app/render` | Ratio/resolution/fps/speed presets, FFmpeg command preview |
 | API Keys & Recap Model | `/app/api-keys` | Provider keys, tests, model selection |
 | Settings | `/app/settings` | Theme, language, prompts, skill script, storage layout, privacy |
@@ -65,10 +64,10 @@ A full movie→recap pipeline inside the app (drawer → Automatic Movie Recap):
 - **Motion Effects Library** — zoom/pan/speed/flash/grade/typography presets,
   intensity/duration/keyframe controls recorded for the renderer.
 - **Automatic Editing Engine** — probe → analyze → script → subtitles →
-  effects → export with persisted jobs, progress, cancel and retry.
+  effects → export with job progress; cancellation and export need device verification.
 
-Everything remote/uncertain is honest: demo runs are labelled, TTS/vision/real
-encoding are never claimed when unavailable, and no API secrets are embedded.
+Some flows remain incomplete or experimental. Check the feature status table
+and verify the app on a supported Android device before release.
 
 ## Setup & build
 
@@ -104,13 +103,19 @@ flutter build apk --debug   # Android debug APK
 | Recap generation | Real provider calls when a key exists; labelled demo otherwise | Add keys in API Keys & Recap Model |
 | URL fetching (`youtube`/`tiktok`) | Unavailable (honest prompt) + upload/paste fallback | Backend + transcription service respecting platform ToS |
 | Subtitles translation | Real provider calls when a key exists | Same provider keys |
-| Render/FFmpeg | Demo pipeline (manifest output) | Bundle/procure a real FFmpeg binary and implement `RenderService` (GPL distribution considerations apply to the binary, not this code) |
-| Editor preview | Simulated (placeholder frames) | A video playback/render engine |
+| Render/FFmpeg | FFmpeg service configured; build and device export not verified | Test inputs, output, cancellation and codecs on Android; review distribution licenses |
+| Editor preview | `video_player` integration; device playback not verified | Test supported formats, lifecycle and playback on devices |
+
+## Experimental Android Media3
+
+Media3 is opt-in via `--dart-define=EXPERIMENTAL_MEDIA3=true`. The experimental
+flow supports a local video and optional trim only; it does not apply the FFmpeg
+output preset, speed, effects, subtitles, or watermark. No automatic fallback
+is wired. Android build and export have not been verified.
 
 ## License note
 
 The app itself is original. Reference workflows were studied conceptually
 (FFmpeg idioms, recap pipeline discipline) and re-expressed from scratch; no
 substantial code or text was copied from referenced repositories, which do not
-ship a license and retain all rights. All Dart packages used are permissive
-(BSD-3/MIT).
+ship a license and retain all rights. Review each dependency's license and the FFmpeg binary configuration before distribution.

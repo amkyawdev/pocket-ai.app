@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../app/theme/colors.dart';
 import '../../core/utils/validators.dart';
 import '../../shared/widgets/ps_button.dart';
+import '../../shared/widgets/ps_brand.dart';
 import 'auth_background.dart';
 
 /// Forgot-password flow. Honest in demo builds: no email is actually sent.
@@ -21,6 +22,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _email = TextEditingController();
   String? _emailError;
   bool _submitted = false;
+  bool _busy = false;
+  String? _requestError;
 
   @override
   void dispose() {
@@ -34,10 +37,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       _emailError = email.error;
     });
     if (!email.isValid) return;
-    await ref
-        .read(authStateProvider.notifier)
-        .sendPasswordReset(email: _email.text.trim());
-    setState(() => _submitted = true);
+    if (_busy) return;
+    setState(() { _busy = true; _requestError = null; _submitted = false; });
+    try {
+      await ref.read(authStateProvider.notifier)
+          .sendPasswordReset(email: _email.text.trim());
+      if (mounted) setState(() => _submitted = true);
+    } catch (_) {
+      if (mounted) setState(() => _requestError = 'Could not submit the reset request. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -49,7 +59,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         body: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: Column(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Align(
@@ -60,16 +73,19 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                const Center(child: PsBrandMark(size: 48, borderRadius: 14)),
+                const SizedBox(height: 20),
                 Text(
                   'Reset your password',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Enter the email you registered with. We would send a reset '
-                  'link to that address.',
+                  'Enter the email address associated with your account.',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
@@ -78,7 +94,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 TextField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
                   autocorrect: false,
+                  enableSuggestions: false,
                   decoration: InputDecoration(
                     labelText: 'Email',
                     prefixIcon: const Icon(
@@ -92,9 +110,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 PsButton.primary(
                   label: 'Send reset link',
                   icon: Icons.send_rounded,
-                  onPressed: _submit,
+                  loading: _busy,
+                  onPressed: _busy ? null : _submit,
                 ),
                 const SizedBox(height: 16),
+                if (_requestError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(_requestError!, style: TextStyle(color: theme.colorScheme.error)),
+                  ),
                 if (_submitted)
                   Container(
                     padding: const EdgeInsets.all(14),
@@ -116,11 +140,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'This is a demo build with no email backend, so no '
-                            'email was actually sent. To deliver real reset '
-                            'emails, configure an AuthRepository with a '
-                            'provider such as Supabase or Firebase (see README '
-                            'and docs/auth.md).',
+                            const String.fromEnvironment('CF_AUTH_URL').isEmpty
+                                ? 'Demo mode: no reset email was sent.'
+                                : 'Reset request submitted. Follow the configured recovery process.',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: AppColors.amber,
                               height: 1.4,
@@ -131,6 +153,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     ),
                   ),
               ],
+                ),
+              ),
             ),
           ),
         ),

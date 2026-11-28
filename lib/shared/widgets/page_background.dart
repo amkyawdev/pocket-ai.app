@@ -32,7 +32,7 @@ class PageBackground extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: isDark
-              ? [AppColors.darkBackground, const Color(0xFF171126)]
+              ? [AppColors.darkBackground, const Color(0xFF100622)]
               : [AppColors.lightBackground, const Color(0xFFEDEBFA)],
         ),
       ),

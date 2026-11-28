@@ -4,6 +4,7 @@ import '../../core/storage/file_locations.dart';
 import '../../services/render/render_service.dart' as svc;
 import '../../services/render/ffmpeg_command_builder.dart';
 import '../../shared/models/project.dart';
+import '../../shared/models/movie_recap.dart';
 import '../../shared/models/render.dart';
 
 enum RenderPhase { idle, running, done, cancelled, error }
@@ -41,6 +42,7 @@ class RenderState {
     String? log,
     bool clearLog = false,
     String? outputPath,
+    bool clearOutput = false,
     String? error,
     bool clearError = false,
   }) => RenderState(
@@ -52,7 +54,7 @@ class RenderState {
     phase: phase ?? this.phase,
     progress: progress ?? this.progress,
     log: clearLog ? '' : (log ?? this.log),
-    outputPath: outputPath ?? this.outputPath,
+    outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
     error: clearError ? null : (error ?? this.error),
   );
 }
@@ -68,14 +70,49 @@ class RenderController extends StateNotifier<RenderState> {
   final svc.RenderService _render;
   final FileLocations _locations;
   svc.RenderController? _active;
+  MovieRecapProject? _editorProject;
+
+  void setEditorProject(MovieRecapProject project) {
+    if (state.busy) return;
+    _editorProject = project;
+    final now = DateTime.now();
+    final item = Project(
+      id: project.id,
+      title: project.title,
+      source: project.sourcePath,
+      sourceType: 'video',
+      status: project.status,
+      createdAt: project.createdAt ?? now,
+      updatedAt: project.updatedAt ?? now,
+      durationSec: (project.media?.durationMs ?? 0) / 1000,
+    );
+    state = state.copyWith(
+      projects: [item],
+      selectedProject: item,
+      preset: state.preset.copyWith(speed: project.speed),
+      phase: RenderPhase.idle,
+      clearOutput: true,
+      clearError: true,
+      clearLog: true,
+    );
+  }
 
   void setProjects(List<Project> projects) {
-    final valid = projects.any((p) => p.id == state.selectedProject?.id);
+    if (state.busy) return;
+    _editorProject = null;
+    if (identical(projects, state.projects)) return;
+    Project? selected;
+    for (final project in projects) {
+      if (project.id == state.selectedProject?.id) {
+        selected = project;
+        break;
+      }
+    }
+    selected ??= projects.isNotEmpty ? projects.first : null;
     state = state.copyWith(
       projects: projects,
-      selectedProject: valid
-          ? state.selectedProject
-          : (projects.isNotEmpty ? projects.first : null),
+      selectedProject: selected,
+      clearSelected: selected == null,
     );
   }
 
@@ -98,35 +135,50 @@ class RenderController extends StateNotifier<RenderState> {
       progress: 0,
       clearLog: true,
       clearError: true,
-      outputPath: null,
+      clearOutput: true,
     );
 
-    final controller = _render.start(
-      projectId: project.id,
-      title: project.title,
-      preset: state.preset,
-      locations: _locations,
-      inputVideoPath: project.source,
-      durationMs: ((project.durationSec ?? 0) * 1000).round(),
-      effects: const [],
-    );
-    _active = controller;
-
-    await for (final event in controller.events) {
-      final nextPhase = _phaseFor(event.status);
-      state = state.copyWith(
-        progress: event.progress.clamp(0, 1),
-        log: (state.log + '\n${event.log ?? ''}').trim(),
-        phase: nextPhase,
-        outputPath: event.outputPath ?? state.outputPath,
-        error:
-            event.error ??
-            (event.status == RenderStatus.error ? 'Render failed.' : null),
+    try {
+      final controller = _render.start(
+        projectId: project.id,
+        title: project.title,
+        preset: state.preset,
+        locations: _locations,
+        inputVideoPath: project.source,
+        durationMs: ((project.durationSec ?? 0) * 1000).round(),
+        effects: _editorProject?.effects ?? const [],
+        trimStartMs: _editorProject?.trimStartMs ?? 0,
+        trimEndMs: _editorProject?.trimEndMs ?? 0,
       );
-      if (event.status != RenderStatus.running &&
-          event.status != RenderStatus.done) {
-        break;
+      _active = controller;
+      await for (final event in controller.events) {
+        if (!mounted) return;
+        final nextPhase = _phaseFor(event.status);
+        state = state.copyWith(
+          progress: event.progress.clamp(0, 1),
+          log: (state.log + '\n${event.log ?? ''}').trim(),
+          phase: nextPhase,
+          outputPath: event.outputPath ?? state.outputPath,
+          error: event.error ??
+              (event.status == RenderStatus.error ? 'Render failed.' : null),
+        );
+        if (event.status != RenderStatus.running) break;
       }
+      if (mounted && state.phase == RenderPhase.running) {
+        state = state.copyWith(
+          phase: RenderPhase.error,
+          error: 'Render ended without a completion event.',
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        state = state.copyWith(
+          phase: RenderPhase.error,
+          error: 'Render failed: $error',
+        );
+      }
+    } finally {
+      _active = null;
     }
   }
 
@@ -139,6 +191,7 @@ class RenderController extends StateNotifier<RenderState> {
 
   Future<void> cancel() async {
     await _active?.cancel();
+    if (!mounted) return;
     state = state.copyWith(
       phase: RenderPhase.cancelled,
       log: (state.log + '\nCancelled by user.').trim(),

@@ -12,7 +12,7 @@ import '../../core/utils/time_format.dart';
 import '../../shared/widgets/compact_action_button.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_button.dart';
-import 'imgly_editor_action.dart';
+import '../subtitles/subtitles_screen.dart';
 import '../../shared/models/movie_recap.dart';
 
 /// Editing Studio — real live preview of the project video (video_player) with
@@ -29,12 +29,16 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   bool _initializing = false;
   String? _error;
   String? _loadedPath;
+  String? _requestedPath;
+  RangeValues? _trimDraft;
+  bool _showTrim = false;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _loadCurrentProjectVideo(),
+      (_) { if (mounted) _loadCurrentProjectVideo(); },
     );
   }
 
@@ -44,37 +48,62 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (path != null) await _openVideo(path);
   }
 
-  Future<void> _openVideo(String path) async {
-    if (_loadedPath == path) return;
+  void _clearVideo() {
+    _loadGeneration++;
+    final previous = _video;
+    previous?.removeListener(_onTick);
     setState(() {
+      _video = null;
+      _loadedPath = null;
+      _requestedPath = null;
+      _initializing = false;
+      _error = null;
+      _trimDraft = null;
+    });
+    previous?.dispose();
+  }
+
+  Future<void> _openVideo(String path) async {
+    if (!mounted || _loadedPath == path || _requestedPath == path) return;
+    final generation = ++_loadGeneration;
+    final previous = _video;
+    previous?.removeListener(_onTick);
+    setState(() {
+      _video = null;
+      _loadedPath = null;
+      _requestedPath = path;
       _initializing = true;
       _error = null;
+      _trimDraft = null;
     });
+    VideoPlayerController? next;
     try {
-      final f = File(path);
-      if (await f.exists()) {
-        await _video?.dispose();
-        final controller = VideoPlayerController.file(f);
-        await controller.initialize();
-        controller.addListener(_onTick);
-        await controller.setLooping(true);
-        if (!mounted) return;
-        setState(() {
-          _video = controller;
-          _loadedPath = path;
-          _initializing = false;
-        });
-      } else {
-        setState(() {
-          _initializing = false;
-          _error = 'Video file not found. Import a video in Auto Recap.';
-        });
+      await previous?.dispose();
+      final file = File(path);
+      if (!await file.exists()) {
+        throw Exception('Video file not found. Choose another video.');
       }
-    } catch (e) {
+      next = VideoPlayerController.file(file);
+      await next.initialize();
+      await next.setLooping(true);
+      if (!mounted || generation != _loadGeneration) {
+        await next.dispose();
+        return;
+      }
+      next.addListener(_onTick);
       setState(() {
+        _video = next;
+        _loadedPath = path;
+        _requestedPath = null;
         _initializing = false;
-        _error =
-            'Could not open video: ${e.toString().replaceFirst('Exception: ', '')}';
+      });
+    } catch (error) {
+      await next?.dispose();
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        _requestedPath = null;
+        _initializing = false;
+        _error = 'Could not open video: ${error.toString().replaceFirst('Exception: ', '')}';
       });
     }
   }
@@ -86,7 +115,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   Future<void> _pickVideo() async {
     final controller = ref.read(movieRecapControllerProvider.notifier);
     final ok = await controller.importVideo();
-    if (ok) {
+    if (ok && mounted) {
       final project = ref.read(movieRecapControllerProvider).current;
       if (project?.sourcePath != null) await _openVideo(project!.sourcePath!);
     }
@@ -94,6 +123,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   void dispose() {
+    _loadGeneration++;
     _video?.removeListener(_onTick);
     _video?.dispose();
     super.dispose();
@@ -101,6 +131,16 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(movieRecapControllerProvider, (previous, next) {
+      final oldPath = previous?.current?.sourcePath;
+      final newPath = next.current?.sourcePath;
+      if (oldPath == newPath) return;
+      if (newPath == null) {
+        _clearVideo();
+      } else {
+        _openVideo(newPath);
+      }
+    });
     final state = ref.watch(movieRecapControllerProvider);
     final project = state.current;
     final theme = Theme.of(context);
@@ -125,18 +165,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 ),
               ),
               CompactActionButton(
-                icon: Icons.save_outlined,
-                label: 'Save',
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Project saved locally.')),
-                ),
-              ),
-              const SizedBox(width: 6),
-              CompactActionButton(
                 icon: Icons.ios_share_rounded,
                 label: 'Export',
                 active: true,
-                onPressed: () => context.go(GoRoutes.render),
+                onPressed: project?.sourcePath == null ? null : () => context.go(GoRoutes.render, extra: project),
               ),
             ],
           ),
@@ -150,7 +182,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             child: _buildPreview(context),
           ),
         ),
-        // Transport
+        if (_error != null && _video != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(_error!, style: const TextStyle(color: AppColors.danger)),
+          ),
+        // Playback controls
         _Transport(video: _video, onPick: _pickVideo),
         // Timeline strip
         _TimelineStrip(
@@ -163,14 +200,54 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         // Tool rail
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-          child: _ToolRail(onExport: () => context.go(GoRoutes.render)),
+          child: _ToolRail(
+            onSubtitles: _openSubtitles,
+            onTrim: () => setState(() => _showTrim = !_showTrim),
+            trimOpen: _showTrim,
+            onExport: project?.sourcePath == null ? null : () => context.go(GoRoutes.render, extra: project),
+          ),
         ),
-        _trimSpeedPanel(context),
+        if (_showTrim)
+          Flexible(
+            child: SingleChildScrollView(child: _trimSpeedPanel(context)),
+          ),
       ],
     );
   }
 
-  /// Real trim in/out + speed. These values are applied by the FFmpeg export.
+  void _openSubtitles() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: 0.9,
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.closed_caption_outlined),
+              title: const Text('Subtitles'),
+              subtitle: const Text('Import and edit an SRT or TXT file'),
+              trailing: IconButton(
+                tooltip: 'Close subtitles',
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'Imported subtitles appear in preview for this session. Export SRT separately; edits are not saved with the project or included in video export.',
+              ),
+            ),
+            const Expanded(child: SubtitlesScreen()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Trim and speed settings for the current project.
   Widget _trimSpeedPanel(BuildContext context) {
     final theme = Theme.of(context);
     final project = ref.read(movieRecapControllerProvider).current;
@@ -178,8 +255,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final maxMs = (project.media?.durationMs ?? 0) > 0
         ? project.media!.durationMs.toDouble()
         : (project.trimEndMs > 0 ? project.trimEndMs.toDouble() : 30000.0);
-    final start = project.trimStartMs.toDouble().clamp(0.0, maxMs);
-    final end = (project.trimEndMs > 0 ? project.trimEndMs.toDouble() : maxMs)
+    final start = (_trimDraft?.start ?? project.trimStartMs.toDouble()).clamp(0.0, maxMs);
+    final end = (_trimDraft?.end ?? (project.trimEndMs > 0 ? project.trimEndMs.toDouble() : maxMs))
         .clamp(start, maxMs);
     final controller = ref.read(movieRecapControllerProvider.notifier);
     return Padding(
@@ -207,15 +284,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           RangeSlider(
             values: RangeValues(start, end),
             max: maxMs,
-            onChangeEnd: (v) => controller.saveProject(
-              project.copyWith(
+            onChangeEnd: (v) {
+              controller.saveProject(project.copyWith(
                 trimStartMs: v.start.round(),
                 trimEndMs: v.end.round(),
-              ),
-            ),
-            onChanged: (_) {},
+              ));
+              setState(() => _trimDraft = null);
+            },
+            onChanged: (v) => setState(() => _trimDraft = v),
           ),
-          Row(
+          Wrap(
+            spacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Speed',
@@ -223,7 +303,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Spacer(),
               for (final s in const [0.5, 1.0, 1.5, 2.0]) ...[
                 ChoiceChip(
                   label: Text('${s}×'),
@@ -276,7 +355,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       );
     }
     final project = ref.read(movieRecapControllerProvider).current;
-    final subtitle = _subtitleAt(project, video.value.position.inMilliseconds);
+    final ms = video.value.position.inMilliseconds;
+    final doc = ref.watch(subtitlesControllerProvider).doc;
+    String? subtitle;
+    if (doc != null) {
+      for (final cue in doc.cues) {
+        if (ms >= cue.startMs && ms < cue.endMs) {
+          subtitle = cue.text;
+          break;
+        }
+      }
+    } else {
+      subtitle = _subtitleAt(project, ms);
+    }
     return Center(
       child: AspectRatio(
         aspectRatio: video.value.aspectRatio == 0
@@ -339,56 +430,63 @@ class _Transport extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ready = video != null && video!.value.isInitialized;
-    final pos = ready ? video!.value.position : Duration.zero;
-    final dur = ready ? video!.value.duration : Duration.zero;
+    final position = ready ? video!.value.position.inMilliseconds : 0;
+    final duration = ready ? video!.value.duration.inMilliseconds : 0;
+    void seekBy(int delta) {
+      if (!ready) return;
+      final target = (position + delta).clamp(0, duration);
+      video!.seekTo(Duration(milliseconds: target));
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
+      child: Column(
         children: [
-          IconButton(
-            onPressed: ready
-                ? () => video!.seekTo(pos - const Duration(seconds: 1))
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Back 10 seconds',
+                onPressed: ready ? () => seekBy(-10000) : null,
+                icon: const Icon(Icons.replay_10_rounded),
+              ),
+              IconButton(
+                tooltip: ready && video!.value.isPlaying ? 'Pause' : 'Play',
+                onPressed: ready
+                    ? () => video!.value.isPlaying ? video!.pause() : video!.play()
+                    : null,
+                icon: Icon(
+                  ready && video!.value.isPlaying
+                      ? Icons.pause_circle_filled_rounded
+                      : Icons.play_circle_fill_rounded,
+                  size: 36,
+                  color: ready ? AppColors.violetBright : null,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Forward 10 seconds',
+                onPressed: ready ? () => seekBy(10000) : null,
+                icon: const Icon(Icons.forward_10_rounded),
+              ),
+              Expanded(
+                child: Text(
+                  '${TimeFormat.clock(position)} / ${TimeFormat.clock(duration)}',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Choose video',
+                onPressed: onPick,
+                icon: const Icon(Icons.video_library_outlined),
+              ),
+            ],
+          ),
+          Slider(
+            value: position.clamp(0, duration).toDouble(),
+            max: duration > 0 ? duration.toDouble() : 1,
+            onChanged: ready && duration > 0
+                ? (v) => video!.seekTo(Duration(milliseconds: v.round()))
                 : null,
-            icon: const Icon(Icons.replay_10_rounded),
-          ),
-          IconButton(
-            onPressed: ready
-                ? () => video!.value.isPlaying ? video!.pause() : video!.play()
-                : null,
-            icon: Icon(
-              ready && video!.value.isPlaying
-                  ? Icons.pause_rounded
-                  : Icons.play_arrow_rounded,
-              size: 30,
-            ),
-          ),
-          IconButton(
-            onPressed: ready
-                ? () => video!.seekTo(pos + const Duration(seconds: 1))
-                : null,
-            icon: const Icon(Icons.forward_10_rounded),
-          ),
-          Text(
-            '${TimeFormat.clock(pos.inMilliseconds)} / ${TimeFormat.clock(dur.inMilliseconds)}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const Spacer(),
-          Flexible(
-            child: ready
-                ? Slider(
-                    value: pos.inMilliseconds
-                        .clamp(0, dur.inMilliseconds)
-                        .toDouble(),
-                    max: dur.inMilliseconds.toDouble().clamp(
-                      1,
-                      double.infinity,
-                    ),
-                    onChanged: (v) =>
-                        video!.seekTo(Duration(milliseconds: v.round())),
-                  )
-                : const SizedBox.shrink(),
           ),
         ],
       ),
@@ -408,68 +506,85 @@ class _TimelineStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final duration = video?.value.isInitialized == true
+        ? video!.value.duration.inMilliseconds
+        : 0;
+    final theme = Theme.of(context);
     return SizedBox(
-      height: 70,
+      height: 68,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: 8,
-          separatorBuilder: (_, __) => const SizedBox(width: 4),
-          itemBuilder: (context, i) => GestureDetector(
-            onTap: () => onSeek(i * 3000),
-            child: PlaceholderThumbnail(
-              width: 56,
-              height: 56,
-              seed: i,
-              label: '${i + 1}',
-            ),
-          ),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: duration <= 0
+            ? Center(
+                child: Text('Choose a video to use the timeline',
+                    style: theme.textTheme.bodySmall),
+              )
+            : ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: 8,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (context, i) {
+                  final time = (duration * i / 8).round();
+                  return Material(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => onSeek(time),
+                      child: SizedBox(
+                        width: 72,
+                        child: Center(
+                          child: Text(TimeFormat.clock(time),
+                              style: theme.textTheme.labelMedium),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
       ),
     );
   }
 }
 
 class _ToolRail extends StatelessWidget {
-  const _ToolRail({required this.onExport});
-  final VoidCallback onExport;
+  const _ToolRail({required this.onSubtitles, required this.onExport, required this.onTrim, required this.trimOpen});
+  final VoidCallback onSubtitles;
+  final VoidCallback? onExport;
+  final VoidCallback onTrim;
+  final bool trimOpen;
 
   @override
   Widget build(BuildContext context) {
-    const tools = <(IconData, String)>[
-      (Icons.content_cut_rounded, 'Split'),
-      (Icons.cut_rounded, 'Trim'),
-      (Icons.title_rounded, 'Text'),
-      (Icons.record_voice_over_rounded, 'Voiceover'),
-      (Icons.closed_caption_outlined, 'Subtitle'),
-      (Icons.speed_rounded, 'Speed'),
-      (Icons.auto_fix_high_rounded, 'Effects'),
-      (Icons.movie_filter_outlined, 'Render'),
-    ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final (icon, label) in tools) ...[
-            CompactActionButton(
-              icon: icon,
-              label: label,
-              onPressed: label == 'Render'
-                  ? onExport
-                  : () => _toast(context, label),
-            ),
-            const SizedBox(width: 6),
-          ],
-        ],
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(18),
       ),
-    );
-  }
-
-  void _toast(BuildContext context, String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$label — recorded for export (applied in Render).'),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          CompactActionButton(
+            icon: Icons.tune_rounded,
+            label: 'Trim & speed',
+            active: trimOpen,
+            onPressed: onTrim,
+          ),
+          CompactActionButton(
+            icon: Icons.closed_caption_outlined,
+            label: 'Subtitles',
+            onPressed: onSubtitles,
+          ),
+          CompactActionButton(
+            icon: Icons.ios_share_rounded,
+            label: 'Export',
+            onPressed: onExport,
+          ),
+        ],
       ),
     );
   }

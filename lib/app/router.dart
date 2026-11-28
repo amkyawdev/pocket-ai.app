@@ -25,6 +25,7 @@ import '../features/recap/generate_recap_screen.dart';
 import '../features/render/render_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/subtitles/subtitles_screen.dart';
+import '../shared/models/movie_recap.dart';
 import 'providers.dart';
 
 /// Root route names used by drawer / navigation.
@@ -155,7 +156,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: GoRoutes.render,
-            builder: (context, state) => const RenderScreen(),
+            builder: (context, state) => RenderScreen(
+              editorProject: state.extra is MovieRecapProject
+                  ? state.extra as MovieRecapProject
+                  : null,
+            ),
           ),
           GoRoute(
             path: GoRoutes.apiKeys,

@@ -10,6 +10,7 @@ import '../../shared/models/project.dart';
 import '../../shared/widgets/glow_card.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_status_badge.dart';
+import '../../shared/widgets/ps_button.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/state_views.dart';
 
@@ -34,46 +35,12 @@ class DashboardScreen extends ConsumerWidget {
         children: [
           _WelcomeCard(name: name),
           const SizedBox(height: 16),
-          // New Recap hero.
-          GlowCard(
-            glow: true,
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Create a recap',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Paste a video URL or upload a file, then generate a '
-                        'script, subtitles and an export.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.6,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                // ignore: use_build_context_synchronously
-                _PlayButton(onTap: () => context.go(GoRoutes.recap)),
-              ],
-            ),
+          PsButton.primary(
+            label: 'New Recap Project',
+            icon: Icons.add_rounded,
+            onPressed: () => context.go(GoRoutes.movieRecap),
           ),
-          const SizedBox(height: 22),
-          SectionHeader(title: 'Quick tools'),
-          const SizedBox(height: 4),
-          _QuickTools(),
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           SectionHeader(
             title: 'Recent projects',
             trailing: TextButton(
@@ -81,28 +48,33 @@ class DashboardScreen extends ConsumerWidget {
               child: const Text('New'),
             ),
           ),
-          ..._recentProjects(projects),
+          ..._recentProjects(context, ref, projects),
+          const SizedBox(height: 22),
+          SectionHeader(title: 'Quick access'),
+          const SizedBox(height: 8),
+          _QuickTools(),
         ],
       ),
     );
   }
 
-  List<Widget> _recentProjects(AsyncValue<List<Project>> projects) {
+  List<Widget> _recentProjects(BuildContext context, WidgetRef ref, AsyncValue<List<Project>> projects) {
     return projects.when(
       loading: () => const [SizedBox(height: 220, child: LoadingState())],
       error: (e, _) => [
         SizedBox(
           height: 240,
-          child: ErrorState(message: e.toString(), onRetry: () {}),
+          child: ErrorState(message: e.toString(), onRetry: () => ref.invalidate(projectsProvider)),
         ),
       ],
       data: (list) {
         if (list.isEmpty) {
-          return const [
+          return [
             SizedBox(
               height: 260,
               child: EmptyState(
                 icon: Icons.video_library_outlined,
+                onAction: () => context.go(GoRoutes.recap),
                 title: 'No projects yet',
                 message:
                     'Create your first recap to see it here. Generated scripts, '
@@ -131,57 +103,24 @@ class DashboardScreen extends ConsumerWidget {
   }
 }
 
-class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.violet,
-      shape: const CircleBorder(),
-      elevation: 6,
-      shadowColor: AppColors.violet.withValues(alpha: 0.5),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              colors: [AppColors.violet, AppColors.magenta],
-            ),
-          ),
-          child: const Icon(
-            Icons.play_arrow_rounded,
-            color: Colors.white,
-            size: 30,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _QuickTools extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const tools = [
       (Icons.auto_awesome_rounded, 'AI Recap', GoRoutes.recap),
       (Icons.movie_creation_outlined, 'Video Editor', GoRoutes.editor),
-      (Icons.translate_rounded, 'Subtitle Translator', GoRoutes.subtitles),
+      (Icons.closed_caption_outlined, 'Subtitles in Editor', GoRoutes.editor),
       (Icons.auto_fix_high_rounded, 'Motion Effects', GoRoutes.movieEffects),
-      (Icons.animation_outlined, 'Script Animation', GoRoutes.movieScript),
+      (Icons.description_outlined, 'Recap Script', GoRoutes.movieScript),
       (Icons.movie_filter_outlined, 'Video Renderer', GoRoutes.render),
     ];
     return GridView.count(
-      crossAxisCount: 3,
+      crossAxisCount: MediaQuery.sizeOf(context).width < 350 ? 2 : 3,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 8,
       crossAxisSpacing: 8,
-      childAspectRatio: 1.15,
+      childAspectRatio: 1.4,
       children: [
         for (final (icon, label, route) in tools)
           _QuickToolTile(icon: icon, label: label, route: route),
@@ -205,7 +144,9 @@ class _QuickToolTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Material(
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.7),
+      color: theme.brightness == Brightness.dark
+          ? AppColors.darkSurface
+          : theme.colorScheme.surfaceContainerHighest,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -213,13 +154,20 @@ class _QuickToolTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 22, color: AppColors.electricBlue),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppColors.violet.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 22, color: AppColors.violetBright),
+            ),
             const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -295,7 +243,8 @@ class _WelcomeCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(colors: AppColors.gradientPrimary),
+        gradient: const LinearGradient(colors: [Color(0xFF531399), Color(0xFF1A0935), Color(0xFF0D0920)]),
+        border: Border.all(color: AppColors.violet.withValues(alpha: 0.7)),
         boxShadow: [
           BoxShadow(
             color: AppColors.violet.withValues(alpha: 0.32),

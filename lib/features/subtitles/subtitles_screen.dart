@@ -21,7 +21,10 @@ class SubtitlesScreen extends ConsumerWidget {
       return const LoadingState(label: 'Importing…');
     }
     if (state.doc == null) {
-      return EmptyState(
+      return Column(
+        children: [
+          if (state.error != null) _ErrorBanner(text: state.error!),
+          Expanded(child: EmptyState(
         icon: Icons.subtitles_outlined,
         title: 'No subtitles loaded',
         message:
@@ -29,6 +32,8 @@ class SubtitlesScreen extends ConsumerWidget {
             'with your configured model, and export SRT.',
         actionLabel: 'Import SRT / TXT',
         onAction: controller.importFile,
+          )),
+        ],
       );
     }
 
@@ -138,6 +143,9 @@ class SubtitlesScreen extends ConsumerWidget {
             content: Text('Times must use hh:mm:ss.mmm (e.g. 00:00:01.500).'),
           ),
         );
+        start.dispose();
+        end.dispose();
+        text.dispose();
         return;
       }
       ref

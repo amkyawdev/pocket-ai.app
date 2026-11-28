@@ -78,8 +78,8 @@ class _MotionEffectsScreenState extends ConsumerState<MotionEffectsScreen> {
               const SizedBox(height: 10),
               const DemoBanner(
                 text:
-                    'Effects are recorded for the export pipeline. Keyframes/'
-                    'stacking render only where the engine supports them.',
+                    'Effect choices are saved with this project. Preview, '
+                    'timeline application and video rendering are not available yet.',
               ),
               const SizedBox(height: 12),
               SingleChildScrollView(
@@ -121,6 +121,9 @@ class _MotionEffectsScreenState extends ConsumerState<MotionEffectsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Text('Duration and intensity controls are not saved yet.',
+                        style: theme.textTheme.bodySmall),
+                    const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -144,7 +147,7 @@ class _MotionEffectsScreenState extends ConsumerState<MotionEffectsScreen> {
                       divisions: 15,
                       value: _duration,
                       label: '${_duration.toStringAsFixed(1)}s',
-                      onChanged: (v) => setState(() => _duration = v),
+                      onChanged: null,
                     ),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -168,7 +171,7 @@ class _MotionEffectsScreenState extends ConsumerState<MotionEffectsScreen> {
                       max: 1.0,
                       value: _intensity,
                       label: '${(_intensity * 100).round()}%',
-                      onChanged: (v) => setState(() => _intensity = v),
+                      onChanged: null,
                     ),
                   ],
                 ),
@@ -181,18 +184,9 @@ class _MotionEffectsScreenState extends ConsumerState<MotionEffectsScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: PsButton.primary(
-              label: 'Add to Timeline',
-              icon: Icons.add_rounded,
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Effects recorded for the render pipeline '
-                      '(preview/apply needs a real renderer).',
-                    ),
-                  ),
-                );
-              },
+              label: 'Continue to Editor',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: () => context.go(GoRoutes.editor),
             ),
           ),
         ),

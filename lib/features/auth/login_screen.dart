@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../core/utils/validators.dart';
 import '../../shared/widgets/ps_button.dart';
+import '../../shared/widgets/ps_brand.dart';
 import 'auth_background.dart';
 import 'auth_switch_tabs.dart';
 
@@ -44,18 +45,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // On success the router redirects to the dashboard.
   }
 
-  void _google() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Google sign-in is not configured in this build. Wire an '
-          'AuthRepository that supports Google (e.g. Supabase/Firebase) to '
-          'enable it — nothing was signed in.',
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authStateProvider);
@@ -69,7 +58,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-            child: Column(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Align(
@@ -80,10 +72,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                AuthSwitchTabs(selectedIndex: 1),
+                const Center(child: PsBrandMark(size: 48, borderRadius: 14)),
+                const SizedBox(height: 18),
+                const AuthSwitchTabs(selectedIndex: 1),
                 const SizedBox(height: 16),
                 Text(
                   'Welcome back',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -91,6 +86,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 6),
                 Text(
                   'Log in to continue to your studio.',
+                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
@@ -99,7 +95,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 TextField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
                   autocorrect: false,
+                  enableSuggestions: false,
                   textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                     labelText: 'Email',
@@ -113,6 +111,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 14),
                 TextField(
                   controller: _password,
+                  autofillHints: const [AutofillHints.password],
                   obscureText: _obscure,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _submit(),
@@ -123,6 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       size: 20,
                     ),
                     suffixIcon: IconButton(
+                      tooltip: _obscure ? 'Show password' : 'Hide password',
                       icon: Icon(
                         _obscure
                             ? Icons.visibility_outlined
@@ -178,30 +178,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   loading: auth.busy,
                   onPressed: auth.busy ? null : _submit,
                 ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Expanded(child: Divider()),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        'or continue with',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                PsButton.secondary(
-                  label: 'Google (optional)',
-                  icon: Icons.g_mobiledata_rounded,
-                  onPressed: _google,
-                ),
                 const SizedBox(height: 20),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -221,6 +197,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ],
                 ),
               ],
+                ),
+              ),
             ),
           ),
         ),

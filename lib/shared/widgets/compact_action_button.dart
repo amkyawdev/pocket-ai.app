@@ -29,7 +29,7 @@ class CompactActionButton extends StatelessWidget {
         ? Colors.white
         : theme.colorScheme.onSurface;
     final bg = active
-        ? AppColors.electricBlue
+        ? AppColors.violet
         : danger
         ? AppColors.danger.withValues(alpha: 0.12)
         : theme.colorScheme.surfaceContainerHighest;

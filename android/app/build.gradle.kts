@@ -30,9 +30,8 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Configure a private release signing key outside source control.
+            // Do not sign production builds with the shared debug key.
         }
     }
 }
@@ -45,4 +44,11 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Experimental Android native export. Keep Media3 artifacts at the same version.
+dependencies {
+    implementation("androidx.media3:media3-transformer:1.5.1")
+    implementation("androidx.media3:media3-effect:1.5.1")
+    implementation("androidx.media3:media3-common:1.5.1")
 }

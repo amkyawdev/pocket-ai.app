@@ -23,11 +23,8 @@ class RenderEvent {
   static const done = RenderEvent(progress: 1, status: RenderStatus.done);
 }
 
-/// Abstraction over the FFmpeg rendering pipeline.
-///
-/// The default build ships [DemoRenderService] (clearly labelled demo: it
-/// simulates progress and writes a *manifest*, not a real video). Wiring a real
-/// FFmpeg binary is external setup — see `docs/render.md` and the README.
+/// Abstraction for export backends. The configured implementation may vary;
+/// callers must use its emitted status and errors rather than assume success.
 abstract class RenderService {
   /// Starts rendering [projectId] with [preset]. Emits progress events until
   /// the stream completes. Returns a controller so the caller can cancel.

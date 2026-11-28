@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +9,8 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
 import '../../shared/models/project.dart';
+import '../../services/render/experimental_media3_bridge.dart';
+import '../../shared/models/movie_recap.dart';
 import '../../shared/models/render.dart';
 import '../../shared/widgets/compact_action_button.dart';
 import '../../shared/widgets/demo_banner.dart';
@@ -15,37 +20,74 @@ import '../../shared/widgets/ps_button.dart';
 import 'render_controller.dart';
 
 class RenderScreen extends ConsumerStatefulWidget {
-  const RenderScreen({super.key});
+  const RenderScreen({super.key, this.editorProject});
+  final MovieRecapProject? editorProject;
 
   @override
   ConsumerState<RenderScreen> createState() => _RenderScreenState();
 }
 
 class _RenderScreenState extends ConsumerState<RenderScreen> {
+  bool _media3Busy = false;
+  static const _enableMedia3 = bool.fromEnvironment('EXPERIMENTAL_MEDIA3');
+  @override
+  void initState() {
+    super.initState();
+    final project = widget.editorProject;
+    if (project != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(renderControllerProvider.notifier).setEditorProject(project);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final projects = ref.watch(projectsProvider);
     final state = ref.watch(renderControllerProvider);
+    final projects = widget.editorProject == null
+        ? ref.watch(projectsProvider)
+        : AsyncValue<List<Project>>.data(state.projects);
     final controller = ref.read(renderControllerProvider.notifier);
 
-    projects.whenData((list) => controller.setProjects(list));
+    projects.whenData((list) {
+      if (widget.editorProject == null && !identical(list, state.projects)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) controller.setProjects(list);
+        });
+      }
+    });
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         const DemoBanner(
           text:
-              'Demo renderer: progress is simulated and no real video is '
-              'encoded. Wire a real FFmpeg binary (docs/render.md) for export.',
+              'FFmpeg export requires a valid local source video and a supported '
+              'device. Editor subtitle files and watermark are not included in '
+              'this render flow. Supported effects and trim are passed for '
+              'the current editor project.',
         ),
         const SizedBox(height: 14),
+        if (projects.isLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (projects.hasError)
+          ErrorState(
+            message: 'Could not load projects: ${projects.error}',
+            onRetry: () => ref.invalidate(projectsProvider),
+          )
+        else if (widget.editorProject != null)
+          GlowCard(child: Text('Editor project: ${widget.editorProject!.title}'))
+        else
         _ProjectSelector(
           projects: state.projects,
           selected: state.selectedProject,
-          onChanged: controller.selectProject,
+          onChanged: _media3Busy ? null : controller.selectProject,
           onNew: () => context.go(GoRoutes.recap),
         ),
-        if (state.selectedProject == null) ...[
+        if (!projects.isLoading && !projects.hasError && state.selectedProject == null) ...[
           const SizedBox(height: 16),
           EmptyState(
             icon: Icons.movie_filter_outlined,
@@ -54,7 +96,7 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
             actionLabel: 'Go to Generate Recap',
             onAction: () => context.go(GoRoutes.recap),
           ),
-        ] else ...[
+        ] else if (!projects.isLoading && !projects.hasError && state.selectedProject != null) ...[
           const SizedBox(height: 16),
           _PresetPanel(
             preset: state.preset,
@@ -63,7 +105,17 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
           const SizedBox(height: 14),
           _PreviewPane(preset: state.preset),
           const SizedBox(height: 8),
-          _ProgressCard(state: state),
+          _ProgressCard(state: state, media3Busy: _media3Busy),
+          if (_enableMedia3 && Platform.isAndroid) ...[
+            const SizedBox(height: 14),
+            _Media3Experiment(
+              key: ValueKey(state.selectedProject!.id),
+              project: state.selectedProject!,
+              editorProject: widget.editorProject,
+              ffmpegBusy: state.busy,
+              onBusy: (busy) { if (mounted) setState(() => _media3Busy = busy); },
+            ),
+          ],
           const SizedBox(height: 14),
           _CommandPreview(command: controller.previewCommand),
         ],
@@ -82,7 +134,7 @@ class _ProjectSelector extends StatelessWidget {
 
   final List<Project> projects;
   final Project? selected;
-  final ValueChanged<Project?> onChanged;
+  final ValueChanged<Project?>? onChanged;
   final VoidCallback onNew;
 
   @override
@@ -137,7 +189,7 @@ class _PresetPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Render settings',
+            'Output settings',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
             ),
@@ -186,7 +238,7 @@ class _PresetPanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          _Label('Subtitle style'),
+          _Label('Subtitle style (not applied by this renderer)'),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,
@@ -195,17 +247,16 @@ class _PresetPanel extends StatelessWidget {
                 ChoiceChip(
                   label: Text(style),
                   selected: preset.subtitleStyle == style,
-                  onSelected: (_) =>
-                      onChanged(preset.copyWith(subtitleStyle: style)),
+                  onSelected: null,
                 ),
             ],
           ),
           const SizedBox(height: 14),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Include logo watermark'),
-            value: preset.includeLogo,
-            onChanged: (v) => onChanged(preset.copyWith(includeLogo: v)),
+            title: const Text('Logo watermark (not available)'),
+            value: false,
+            onChanged: null,
           ),
           const SizedBox(height: 4),
           _Label('Playback speed'),
@@ -279,7 +330,7 @@ class _PreviewPane extends StatelessWidget {
               ),
             ),
             child: const Icon(
-              Icons.play_arrow_rounded,
+              Icons.tune_rounded,
               color: Colors.white,
               size: 26,
             ),
@@ -290,15 +341,14 @@ class _PreviewPane extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${preset.ratio} • ${d.width}×${d.height} • ${preset.fps}fps',
+                  'Preset preview (not video)\n${preset.ratio} • ${d.width}×${d.height} • ${preset.fps}fps',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${preset.quality} • ${preset.subtitleStyle} subtitles • '
-                  '${preset.speed}× • ${preset.includeLogo ? 'logo' : 'no logo'}',
+                  '${preset.quality} • ${preset.speed}× • subtitle / watermark unavailable',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
@@ -313,8 +363,9 @@ class _PreviewPane extends StatelessWidget {
 }
 
 class _ProgressCard extends ConsumerWidget {
-  const _ProgressCard({required this.state});
+  const _ProgressCard({required this.state, required this.media3Busy});
   final RenderState state;
+  final bool media3Busy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -378,8 +429,7 @@ class _ProgressCard extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Demo export manifest written to ${state.outputPath}. '
-                    'No real video was encoded.',
+                    'FFmpeg reported success. Output: ${state.outputPath}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.aqua,
                     ),
@@ -421,7 +471,7 @@ class _ProgressCard extends ConsumerWidget {
                       : 'Start render',
                   icon: Icons.movie_filter_outlined,
                   expand: false,
-                  onPressed: state.selectedProject == null
+                  onPressed: state.selectedProject == null || media3Busy
                       ? null
                       : () async {
                           await controller.start();
@@ -456,7 +506,7 @@ class _CommandPreview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'FFmpeg command (what a wired renderer would run)',
+          'Illustrative FFmpeg command (actual settings may differ)',
           style: theme.textTheme.bodySmall?.copyWith(
             fontWeight: FontWeight.w700,
           ),
@@ -480,6 +530,143 @@ class _CommandPreview extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// Opt-in development-only Media3 flow. Preserves original geometry and speed;
+/// it does not claim to apply the FFmpeg preset, effects, or subtitle overlays.
+class _Media3Experiment extends ConsumerStatefulWidget {
+  const _Media3Experiment({
+    super.key, required this.project, required this.editorProject,
+    required this.ffmpegBusy, required this.onBusy,
+  });
+  final Project project;
+  final MovieRecapProject? editorProject;
+  final bool ffmpegBusy;
+  final ValueChanged<bool> onBusy;
+
+  @override
+  ConsumerState<_Media3Experiment> createState() => _Media3ExperimentState();
+}
+
+class _Media3ExperimentState extends ConsumerState<_Media3Experiment> {
+  final _bridge = ExperimentalMedia3Bridge();
+  StreamSubscription<Map<String, dynamic>>? _subscription;
+  bool _running = false;
+  bool _cancelRequested = false;
+  double? _progress;
+  String? _message;
+
+  Future<void> _start() async {
+    final source = widget.project.source;
+    if (source == null || source.isEmpty || _running || widget.ffmpegBusy) return;
+    setState(() { _running = true; _progress = null; _message = null; });
+    _cancelRequested = false;
+    widget.onBusy(true);
+    try {
+      _subscription = _bridge.events.listen((event) {
+        if (!mounted) return;
+        final status = event['status'];
+        if (status == 'running') {
+          final percent = event['progress'];
+          if (percent is num) setState(() => _progress = (percent / 100).clamp(0.0, 1.0));
+        } else if (status == 'done' || status == 'error' || status == 'cancelled') {
+          setState(() {
+            _running = false;
+            _message = status == 'done'
+                ? 'Media3 reported success: ${event['output']}'
+                : status == 'error'
+                    ? 'Media3 error: ${event['message']}'
+                    : 'Media3 export cancelled.';
+          });
+          widget.onBusy(false);
+          _subscription?.cancel();
+          _subscription = null;
+        }
+      }, onError: (Object error) {
+        _cancelRequested = true;
+        _bridge.cancel().catchError((_) {});
+        if (!mounted) return;
+        setState(() { _running = false; _message = 'Media3 event error: $error'; });
+        widget.onBusy(false);
+      });
+      await _bridge.waitUntilReady();
+      if (!mounted || _cancelRequested) return;
+      final directory = await ref.read(locationsProvider).renderOutput();
+      if (!mounted || _cancelRequested) return;
+      final output = '${directory.path}/media3_${DateTime.now().microsecondsSinceEpoch}.mp4';
+      await _bridge.start(
+        input: source,
+        output: output,
+        startMs: widget.editorProject?.trimStartMs ?? 0,
+        endMs: widget.editorProject?.trimEndMs ?? 0,
+      );
+      if (_cancelRequested || !mounted) await _bridge.cancel();
+    } catch (error) {
+      await _subscription?.cancel();
+      _subscription = null;
+      if (!mounted) return;
+      setState(() { _running = false; _message = 'Media3 could not start: $error'; });
+      widget.onBusy(false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    _cancelRequested = true;
+    try {
+      await _bridge.cancel();
+    } catch (error) {
+      if (mounted) setState(() => _message = 'Could not cancel Media3: $error');
+    } finally {
+      await _subscription?.cancel();
+      _subscription = null;
+      if (mounted) {
+        setState(() => _running = false);
+        widget.onBusy(false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancelRequested = true;
+    if (_running) _bridge.cancel().catchError((_) {});
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final edited = widget.editorProject;
+    final unsupported = edited != null && (edited.effects.isNotEmpty || edited.speed != 1.0);
+    final noVideo = widget.project.source == null || widget.project.sourceType != 'video';
+    return GlowCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Experimental Media3 export', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          const Text('Android only. Uses the original video geometry and frame rate with optional trim. '
+              'The output settings above, speed, effects, subtitles and watermark are not applied. '
+              'No automatic FFmpeg fallback. This has not been device-tested.'),
+          if (unsupported) const Text('Remove effects and reset speed to 1× before trying Media3.'),
+          if (_message != null) Padding(
+            padding: const EdgeInsets.only(top: 8), child: Text(_message!),
+          ),
+          if (_running) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: _progress),
+          ],
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _running ? _cancel : (widget.ffmpegBusy || unsupported || noVideo ? null : _start),
+            icon: Icon(_running ? Icons.stop_rounded : Icons.science_outlined),
+            label: Text(_running ? 'Cancel Media3' : 'Try Media3 (experimental)'),
+          ),
+        ],
+      ),
     );
   }
 }
