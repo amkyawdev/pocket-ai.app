@@ -12,7 +12,7 @@ import '../../services/movie_recap/media_probe.dart';
 import '../../services/movie_recap/scene_baseline.dart';
 import '../../services/recap/recap_service.dart';
 import '../../services/recap/source_validator.dart';
-import '../../services/render/ffmpeg_render_service.dart';
+import '../../services/render/render_service.dart' as render;
 import '../../shared/models/movie_recap.dart';
 import '../../shared/models/recap_script.dart';
 import '../../shared/models/render.dart';
@@ -60,10 +60,12 @@ class MovieRecapController extends StateNotifier<MovieRecapUiState> {
     required MovieRecapRepository repository,
     required RecapService recapService,
     required SubtitleRepository subtitleRepository,
+    required render.RenderService renderService,
     required FileLocations locations,
   }) : _repo = repository,
        _recap = recapService,
        _subs = subtitleRepository,
+       _renderService = renderService,
        _locations = locations,
        super(const MovieRecapUiState()) {
     load();
@@ -72,6 +74,7 @@ class MovieRecapController extends StateNotifier<MovieRecapUiState> {
   final MovieRecapRepository _repo;
   final RecapService _recap;
   final SubtitleRepository _subs;
+  final render.RenderService _renderService;
   final FileLocations _locations;
 
   JobEngine? _engine;
@@ -426,7 +429,7 @@ class MovieRecapController extends StateNotifier<MovieRecapUiState> {
       throw Exception('No video source. Import a video before exporting.');
     }
     p.update('Rendering export', 0.9);
-    final controller = FfmpegRenderService().start(
+    final controller = _renderService.start(
       projectId: project.id,
       title: project.title,
       preset: RenderPreset(speed: project.speed),
