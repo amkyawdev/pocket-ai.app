@@ -23,7 +23,7 @@ class AboutScreen extends StatelessWidget {
               const PsBrand(markSize: 44),
               const SizedBox(height: 12),
               Text(
-                'Pocket Studio v0.1.0',
+                'Pocket Studio v0.2.2',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
