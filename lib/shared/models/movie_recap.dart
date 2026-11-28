@@ -80,6 +80,10 @@ class MovieRecapProject {
     script: clearScript ? null : (script ?? this.script),
     subtitleLanguage: subtitleLanguage ?? this.subtitleLanguage,
     effects: effects ?? this.effects,
+    outputPath: outputPath ?? this.outputPath,
+    trimStartMs: trimStartMs ?? this.trimStartMs,
+    trimEndMs: trimEndMs ?? this.trimEndMs,
+    speed: speed ?? this.speed,
     jobs: jobs ?? this.jobs,
   );
 
@@ -97,6 +101,10 @@ class MovieRecapProject {
     'script': script?.toJson(),
     'subtitleLanguage': subtitleLanguage,
     'effects': effects,
+    'outputPath': outputPath,
+    'trimStartMs': trimStartMs,
+    'trimEndMs': trimEndMs,
+    'speed': speed,
     'jobs': jobs.map((j) => j.toJson()).toList(),
   };
 

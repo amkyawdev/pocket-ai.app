@@ -13,7 +13,6 @@ import '../../services/movie_recap/scene_baseline.dart';
 import '../../services/recap/recap_service.dart';
 import '../../services/recap/source_validator.dart';
 import '../../services/render/ffmpeg_render_service.dart';
-import '../../services/render/render_service.dart' as svc;
 import '../../shared/models/movie_recap.dart';
 import '../../shared/models/recap_script.dart';
 import '../../shared/models/render.dart';
@@ -422,20 +421,9 @@ class MovieRecapController extends StateNotifier<MovieRecapUiState> {
   }
 
   Future<void> _export(MovieRecapProject project, JobProgress p) async {
-    // No video source (e.g. transcript-only) — write an honest manifest instead.
+    // A transcript alone is not a video export.
     if (project.sourcePath == null) {
-      final file = await svc.RenderArtifact.writeManifest(
-        _locations,
-        project.id,
-        project.title,
-        const RenderPreset(),
-      );
-      final saved = await _repo.update(project.copyWith(status: 'exported'));
-      state = state.copyWith(
-        current: saved,
-        info: 'No video source — wrote manifest: ${file.path}',
-      );
-      return;
+      throw Exception('No video source. Import a video before exporting.');
     }
     p.update('Rendering export', 0.9);
     final controller = FfmpegRenderService().start(
@@ -459,12 +447,15 @@ class MovieRecapController extends StateNotifier<MovieRecapUiState> {
       if (e.error != null) error = e.error;
     }
     if (error != null) throw Exception(error);
+    if (outputPath == null || outputPath.isEmpty) {
+      throw Exception('Export finished without a video output path.');
+    }
     final saved = await _repo.update(
       project.copyWith(status: 'exported', outputPath: outputPath),
     );
     state = state.copyWith(
       current: saved,
-      info: 'Exported: ${outputPath ?? ''}',
+      info: 'Exported: $outputPath',
     );
   }
 }

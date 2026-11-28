@@ -196,6 +196,23 @@ void main() {
       expect(restored.status, 'analyzed');
     });
 
+    test('preserves trim speed and output through copy and serialization', () {
+      final original = MovieRecapProject(
+        id: 'editing', title: 'Editing', trimStartMs: 1200,
+        trimEndMs: 8400, speed: 1.5, outputPath: '/tmp/output.mp4',
+      );
+      final copied = original.copyWith(title: 'Renamed');
+      final restored = MovieRecapProject.fromJson(copied.toJson());
+      expect(restored.trimStartMs, 1200);
+      expect(restored.trimEndMs, 8400);
+      expect(restored.speed, 1.5);
+      expect(restored.outputPath, '/tmp/output.mp4');
+      final changed = restored.copyWith(trimStartMs: 2000, speed: 0.5);
+      expect(changed.trimStartMs, 2000);
+      expect(changed.trimEndMs, 8400);
+      expect(changed.speed, 0.5);
+    });
+
     test('toJson never serializes the raw source video bytes', () {
       final json = const MovieRecapProject(id: 'a', title: 't').toJson();
       expect(json.keys, isNot(contains('sourceBytes')));
