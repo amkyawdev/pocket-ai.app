@@ -30,6 +30,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   String? _error;
   String? _loadedPath;
   RangeValues? _trimDraft;
+  bool _showTrim = false;
 
   @override
   void initState() {
@@ -158,10 +159,15 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
           child: _ToolRail(
             onSubtitles: _openSubtitles,
+            onTrim: () => setState(() => _showTrim = !_showTrim),
+            trimOpen: _showTrim,
             onExport: () => context.go(GoRoutes.render),
           ),
         ),
-        _trimSpeedPanel(context),
+        if (_showTrim)
+          Flexible(
+            child: SingleChildScrollView(child: _trimSpeedPanel(context)),
+          ),
       ],
     );
   }
@@ -450,33 +456,53 @@ class _TimelineStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final duration = video?.value.isInitialized == true
+        ? video!.value.duration.inMilliseconds
+        : 0;
+    final theme = Theme.of(context);
     return SizedBox(
-      height: 70,
+      height: 68,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: 8,
-          separatorBuilder: (_, __) => const SizedBox(width: 4),
-          itemBuilder: (context, i) => GestureDetector(
-            onTap: () => onSeek(i * 3000),
-            child: PlaceholderThumbnail(
-              width: 56,
-              height: 56,
-              seed: i,
-              label: '${i + 1}',
-            ),
-          ),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: duration <= 0
+            ? Center(
+                child: Text('Choose a video to use the timeline',
+                    style: theme.textTheme.bodySmall),
+              )
+            : ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: 8,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (context, i) {
+                  final time = (duration * i / 8).round();
+                  return Material(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => onSeek(time),
+                      child: SizedBox(
+                        width: 72,
+                        child: Center(
+                          child: Text(TimeFormat.clock(time),
+                              style: theme.textTheme.labelMedium),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
       ),
     );
   }
 }
 
 class _ToolRail extends StatelessWidget {
-  const _ToolRail({required this.onSubtitles, required this.onExport});
+  const _ToolRail({required this.onSubtitles, required this.onExport, required this.onTrim, required this.trimOpen});
   final VoidCallback onSubtitles;
   final VoidCallback onExport;
+  final VoidCallback onTrim;
+  final bool trimOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -492,9 +518,11 @@ class _ToolRail extends StatelessWidget {
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(
-              'Trim & speed below',
-              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+          CompactActionButton(
+            icon: Icons.tune_rounded,
+            label: 'Trim & speed',
+            active: trimOpen,
+            onPressed: onTrim,
           ),
           CompactActionButton(
             icon: Icons.closed_caption_outlined,

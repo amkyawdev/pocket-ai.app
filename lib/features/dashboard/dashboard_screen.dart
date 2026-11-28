@@ -80,28 +80,29 @@ class DashboardScreen extends ConsumerWidget {
               child: const Text('New'),
             ),
           ),
-          ..._recentProjects(projects),
+          ..._recentProjects(context, ref, projects),
         ],
       ),
     );
   }
 
-  List<Widget> _recentProjects(AsyncValue<List<Project>> projects) {
+  List<Widget> _recentProjects(BuildContext context, WidgetRef ref, AsyncValue<List<Project>> projects) {
     return projects.when(
       loading: () => const [SizedBox(height: 220, child: LoadingState())],
       error: (e, _) => [
         SizedBox(
           height: 240,
-          child: ErrorState(message: e.toString(), onRetry: null),
+          child: ErrorState(message: e.toString(), onRetry: () => ref.invalidate(projectsProvider)),
         ),
       ],
       data: (list) {
         if (list.isEmpty) {
-          return const [
+          return [
             SizedBox(
               height: 260,
               child: EmptyState(
                 icon: Icons.video_library_outlined,
+                onAction: () => context.go(GoRoutes.recap),
                 title: 'No projects yet',
                 message:
                     'Create your first recap to see it here. Generated scripts, '
@@ -175,12 +176,12 @@ class _QuickTools extends StatelessWidget {
       (Icons.movie_filter_outlined, 'Video Renderer', GoRoutes.render),
     ];
     return GridView.count(
-      crossAxisCount: 3,
+      crossAxisCount: 2,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 8,
       crossAxisSpacing: 8,
-      childAspectRatio: 1.15,
+      childAspectRatio: 2.1,
       children: [
         for (final (icon, label, route) in tools)
           _QuickToolTile(icon: icon, label: label, route: route),
@@ -218,7 +219,7 @@ class _QuickToolTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
