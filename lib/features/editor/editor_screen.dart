@@ -12,7 +12,7 @@ import '../../core/utils/time_format.dart';
 import '../../shared/widgets/compact_action_button.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_button.dart';
-import 'imgly_editor_action.dart';
+import '../subtitles/subtitles_screen.dart';
 import '../../shared/models/movie_recap.dart';
 
 /// Editing Studio — real live preview of the project video (video_player) with
@@ -125,14 +125,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 ),
               ),
               CompactActionButton(
-                icon: Icons.save_outlined,
-                label: 'Save',
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Project saved locally.')),
-                ),
-              ),
-              const SizedBox(width: 6),
-              CompactActionButton(
                 icon: Icons.ios_share_rounded,
                 label: 'Export',
                 active: true,
@@ -163,14 +155,49 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         // Tool rail
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-          child: _ToolRail(onExport: () => context.go(GoRoutes.render)),
+          child: _ToolRail(
+            onSubtitles: _openSubtitles,
+            onExport: () => context.go(GoRoutes.render),
+          ),
         ),
         _trimSpeedPanel(context),
       ],
     );
   }
 
-  /// Real trim in/out + speed. These values are applied by the FFmpeg export.
+  void _openSubtitles() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: 0.9,
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.closed_caption_outlined),
+              title: const Text('Subtitles'),
+              subtitle: const Text('Import and edit an SRT or TXT file'),
+              trailing: IconButton(
+                tooltip: 'Close subtitles',
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'Subtitle files are edited separately; they are not yet linked to the video preview or export.',
+              ),
+            ),
+            const Expanded(child: SubtitlesScreen()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Trim and speed settings for the current project.
   Widget _trimSpeedPanel(BuildContext context) {
     final theme = Theme.of(context);
     final project = ref.read(movieRecapControllerProvider).current;
@@ -347,7 +374,7 @@ class _Transport extends StatelessWidget {
         children: [
           IconButton(
             onPressed: ready
-                ? () => video!.seekTo(pos - const Duration(seconds: 1))
+                ? () => video!.seekTo(pos - const Duration(seconds: 10))
                 : null,
             icon: const Icon(Icons.replay_10_rounded),
           ),
@@ -364,7 +391,7 @@ class _Transport extends StatelessWidget {
           ),
           IconButton(
             onPressed: ready
-                ? () => video!.seekTo(pos + const Duration(seconds: 1))
+                ? () => video!.seekTo(pos + const Duration(seconds: 10))
                 : null,
             icon: const Icon(Icons.forward_10_rounded),
           ),
@@ -432,44 +459,39 @@ class _TimelineStrip extends StatelessWidget {
 }
 
 class _ToolRail extends StatelessWidget {
-  const _ToolRail({required this.onExport});
+  const _ToolRail({required this.onSubtitles, required this.onExport});
+  final VoidCallback onSubtitles;
   final VoidCallback onExport;
 
   @override
   Widget build(BuildContext context) {
-    const tools = <(IconData, String)>[
-      (Icons.content_cut_rounded, 'Split'),
-      (Icons.cut_rounded, 'Trim'),
-      (Icons.title_rounded, 'Text'),
-      (Icons.record_voice_over_rounded, 'Voiceover'),
-      (Icons.closed_caption_outlined, 'Subtitle'),
-      (Icons.speed_rounded, 'Speed'),
-      (Icons.auto_fix_high_rounded, 'Effects'),
-      (Icons.movie_filter_outlined, 'Render'),
-    ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: Row(
         children: [
-          for (final (icon, label) in tools) ...[
-            CompactActionButton(
-              icon: icon,
-              label: label,
-              onPressed: label == 'Render'
-                  ? onExport
-                  : () => _toast(context, label),
+          Expanded(
+            child: Text(
+              'Trim & speed below',
+              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
             ),
-            const SizedBox(width: 6),
-          ],
+          ),
+          CompactActionButton(
+            icon: Icons.closed_caption_outlined,
+            label: 'Subtitles',
+            onPressed: onSubtitles,
+          ),
+          const SizedBox(width: 6),
+          CompactActionButton(
+            icon: Icons.ios_share_rounded,
+            label: 'Export',
+            onPressed: onExport,
+          ),
         ],
-      ),
-    );
-  }
-
-  void _toast(BuildContext context, String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$label — recorded for export (applied in Render).'),
       ),
     );
   }

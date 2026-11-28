@@ -170,9 +170,9 @@ class _QuickTools extends StatelessWidget {
     const tools = [
       (Icons.auto_awesome_rounded, 'AI Recap', GoRoutes.recap),
       (Icons.movie_creation_outlined, 'Video Editor', GoRoutes.editor),
-      (Icons.translate_rounded, 'Subtitle Translator', GoRoutes.subtitles),
+      (Icons.closed_caption_outlined, 'Subtitles in Editor', GoRoutes.editor),
       (Icons.auto_fix_high_rounded, 'Motion Effects', GoRoutes.movieEffects),
-      (Icons.animation_outlined, 'Script Animation', GoRoutes.movieScript),
+      (Icons.description_outlined, 'Recap Script', GoRoutes.movieScript),
       (Icons.movie_filter_outlined, 'Video Renderer', GoRoutes.render),
     ];
     return GridView.count(

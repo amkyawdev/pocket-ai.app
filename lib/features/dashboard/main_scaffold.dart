@@ -91,6 +91,9 @@ class _PrimaryNav extends StatelessWidget {
   ];
 
   int get _index {
+    if (location.startsWith('/app/movie-')) return 2;
+    if (location == GoRoutes.subtitles || location == GoRoutes.render) return 1;
+    if (location == GoRoutes.apiKeys || location == GoRoutes.about || location == GoRoutes.docs || location == GoRoutes.admin) return 3;
     for (var i = 0; i < _destinations.length; i++) {
       if (location.startsWith(_destinations[i].$3)) return i;
     }
