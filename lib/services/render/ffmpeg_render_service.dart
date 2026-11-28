@@ -43,7 +43,9 @@ class FfmpegRenderService implements RenderService {
         await controller.close();
         return;
       }
+      if (cancelled) return;
       final outDir = await locations.renderOutput();
+      if (cancelled) return;
       final outPath =
           '${outDir.path}/pocket_studio_${projectId}_${DateTime.now().millisecondsSinceEpoch}.mp4';
       final cmd = _buildCommand(
@@ -51,6 +53,8 @@ class FfmpegRenderService implements RenderService {
         input: inputVideoPath,
         output: outPath,
         effects: effects,
+        trimStartMs: trimStartMs,
+        trimEndMs: trimEndMs,
       );
       _emit(
         controller,
@@ -107,9 +111,20 @@ class FfmpegRenderService implements RenderService {
           }
         },
       );
+      // A cancel request may arrive while FFmpegKit is creating the session.
+      if (cancelled) await session?.cancel();
     }
 
-    run();
+    run().catchError((Object error) async {
+      if (!cancelled && !controller.isClosed) {
+        _emit(controller, RenderEvent(
+          progress: 0,
+          status: RenderStatus.error,
+          error: 'Could not start FFmpeg export: $error',
+        ));
+        await controller.close();
+      }
+    });
     return RenderController(
       controller.stream,
       onCancel: () async {
