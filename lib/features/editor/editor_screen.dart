@@ -29,6 +29,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   bool _initializing = false;
   String? _error;
   String? _loadedPath;
+  RangeValues? _trimDraft;
 
   @override
   void initState() {
@@ -187,7 +188,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'Subtitle files are edited separately; they are not yet linked to the video preview or export.',
+                'Imported subtitles appear in preview for this session. Export SRT separately; edits are not saved with the project or included in video export.',
               ),
             ),
             const Expanded(child: SubtitlesScreen()),
@@ -205,8 +206,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final maxMs = (project.media?.durationMs ?? 0) > 0
         ? project.media!.durationMs.toDouble()
         : (project.trimEndMs > 0 ? project.trimEndMs.toDouble() : 30000.0);
-    final start = project.trimStartMs.toDouble().clamp(0.0, maxMs);
-    final end = (project.trimEndMs > 0 ? project.trimEndMs.toDouble() : maxMs)
+    final start = (_trimDraft?.start ?? project.trimStartMs.toDouble()).clamp(0.0, maxMs);
+    final end = (_trimDraft?.end ?? (project.trimEndMs > 0 ? project.trimEndMs.toDouble() : maxMs))
         .clamp(start, maxMs);
     final controller = ref.read(movieRecapControllerProvider.notifier);
     return Padding(
@@ -234,15 +235,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           RangeSlider(
             values: RangeValues(start, end),
             max: maxMs,
-            onChangeEnd: (v) => controller.saveProject(
-              project.copyWith(
+            onChangeEnd: (v) {
+              controller.saveProject(project.copyWith(
                 trimStartMs: v.start.round(),
                 trimEndMs: v.end.round(),
-              ),
-            ),
-            onChanged: (_) {},
+              ));
+              setState(() => _trimDraft = null);
+            },
+            onChanged: (v) => setState(() => _trimDraft = v),
           ),
-          Row(
+          Wrap(
+            spacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Speed',
@@ -250,7 +254,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Spacer(),
               for (final s in const [0.5, 1.0, 1.5, 2.0]) ...[
                 ChoiceChip(
                   label: Text('${s}×'),
@@ -303,7 +306,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       );
     }
     final project = ref.read(movieRecapControllerProvider).current;
-    final subtitle = _subtitleAt(project, video.value.position.inMilliseconds);
+    final ms = video.value.position.inMilliseconds;
+    final doc = ref.watch(subtitlesControllerProvider).doc;
+    String? subtitle;
+    if (doc != null) {
+      for (final cue in doc.cues) {
+        if (ms >= cue.startMs && ms < cue.endMs) {
+          subtitle = cue.text;
+          break;
+        }
+      }
+    } else {
+      subtitle = _subtitleAt(project, ms);
+    }
     return Center(
       child: AspectRatio(
         aspectRatio: video.value.aspectRatio == 0
@@ -472,20 +487,20 @@ class _ToolRail extends StatelessWidget {
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Text(
+          Text(
               'Trim & speed below',
               style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
           ),
           CompactActionButton(
             icon: Icons.closed_caption_outlined,
             label: 'Subtitles',
             onPressed: onSubtitles,
           ),
-          const SizedBox(width: 6),
           CompactActionButton(
             icon: Icons.ios_share_rounded,
             label: 'Export',

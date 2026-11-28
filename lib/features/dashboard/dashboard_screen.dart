@@ -52,8 +52,7 @@ class DashboardScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Paste a video URL or upload a file, then generate a '
-                        'script, subtitles and an export.',
+                        'Start with a transcript or video and create a recap script.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurface.withValues(
                             alpha: 0.6,
@@ -93,7 +92,7 @@ class DashboardScreen extends ConsumerWidget {
       error: (e, _) => [
         SizedBox(
           height: 240,
-          child: ErrorState(message: e.toString(), onRetry: () {}),
+          child: ErrorState(message: e.toString(), onRetry: null),
         ),
       ],
       data: (list) {
