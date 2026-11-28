@@ -10,6 +10,7 @@ import dev.pocketai.app.core.navigation.Routes
 import dev.pocketai.app.data.di.AppContainer
 import dev.pocketai.app.ui.about.AboutScreen
 import dev.pocketai.app.ui.admin.AdminScreen
+import dev.pocketai.app.ui.auth.AuthScreen
 import dev.pocketai.app.ui.dashboard.DashboardScreen
 import dev.pocketai.app.ui.docs.DocsArticleScreen
 import dev.pocketai.app.ui.docs.DocsScreen
@@ -67,6 +68,9 @@ fun PocketAiNavHost(navController: NavHostController, container: AppContainer) {
         }
         composable(Routes.ABOUT) {
             AboutScreen(onBack = back(), container = container)
+        }
+        composable(Routes.ACCOUNT) {
+            AuthScreen(onBack = back(), container = container)
         }
     }
 }

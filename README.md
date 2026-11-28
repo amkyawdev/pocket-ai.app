@@ -41,6 +41,7 @@ It is not merely a multi-provider chat client.
 | Admin | Local-device control center: health cards, diagnostics, event log, shortcuts |
 | Documentation | In-app searchable help (bundled, offline) |
 | About | Product identity, real build metadata, architecture, credits |
+| Account | Phone number + SMS code sign-in (Firebase Phone Auth); no email/Google |
 
 ## Feature status
 
@@ -70,6 +71,7 @@ Legend: ✅ implemented · 🟡 stub/partial (honest placeholder) · 🔲 planne
 | SDK/runtime list | 🟡 | Versions & status; bookkeeping only |
 | Security Center | ✅ | Vault, redaction, cleartext, permissions |
 | Admin / About / Documentation | ✅ | Functional pages; diagnostics & event log real |
+| Firebase Phone Auth (SMS OTP) | ✅ | Phone-only sign-in; needs Phone provider enabled in Firebase console + real device |
 | Theme preference | 🟡 | Dark is default; System/Light stored but app is dark-branded |
 
 ## Architecture
@@ -109,14 +111,19 @@ Open `app/build/outputs/apk/debug/app-debug.apk` on an emulator/device (or
 
 ## CI / secrets
 
-The Zapier MCP endpoint is stored as GitHub Actions secrets on this repo:
+GitHub Actions workflows build and test on every push (`.github/workflows/android.yml`).
+`app/google-services.json` is **not committed** — CI regenerates it from the
+`GOOGLE_SERVICES_JSON` secret. Stored secrets on `amkyawdev/pocket-ai.app`:
 
-- `ZAPIER_MCP_URL` — `https://mcp.zapier.com/api/v1/connect`
-- `ZAPIER_MCP_TOKEN` — platform token (never committed)
-- `ZAPIER_MCP_CONNECT_URL` — full connect URL (token included)
+- Firebase: `GOOGLE_SERVICES_JSON` (full file), `GOOGLE_PROJECT_ID`,
+  `GOOGLE_PROJECT_NUMBER`, `GOOGLE_APP_ID`, `GOOGLE_API_KEY`,
+  `GOOGLE_OAUTH_WEB_CLIENT_ID`, `GOOGLE_STORAGE_BUCKET`
+- Zapier MCP: `ZAPIER_MCP_URL`, `ZAPIER_MCP_TOKEN`, `ZAPIER_MCP_CONNECT_URL`
 
 Secrets are never baked into the app. Users paste their own tokens in the app's
-MCP Manager, where they are kept in the device credential vault.
+MCP Manager, where they are kept in the device credential vault. Because the API
+key was previously in git history, restrict it in Google Cloud Console to the
+package `dev.pocketai.app` + your signing SHA-1.
 
 ## Limitations
 

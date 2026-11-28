@@ -21,6 +21,7 @@ object Routes {
     const val DOC_ARTICLE = "docs/{docId}"
     const val ADMIN = "admin"
     const val ABOUT = "about"
+    const val ACCOUNT = "account"
 
     fun docArticle(docId: String) = "docs/$docId"
 }

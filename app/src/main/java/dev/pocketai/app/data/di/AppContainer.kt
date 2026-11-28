@@ -5,11 +5,14 @@ import dev.pocketai.app.core.network.HttpClientFactory
 import dev.pocketai.app.core.security.EncryptedCredentialStore
 import dev.pocketai.app.core.security.SecretRedactor
 import dev.pocketai.app.data.local.AppSettingsDataStore
+import dev.pocketai.app.data.local.AccountDataStore
 import dev.pocketai.app.data.local.PocketAiDatabase
 import dev.pocketai.app.data.local.dao.PocketAiDao
 import dev.pocketai.app.data.repo.AppInfoRepositoryImpl
+import dev.pocketai.app.data.repo.AccountRepositoryImpl
 import dev.pocketai.app.data.repo.DataStoreSettingsRepository
 import dev.pocketai.app.data.repo.DefaultTerminalRepository
+import dev.pocketai.app.data.repo.FirebaseAuthRepository
 import dev.pocketai.app.data.repo.RoomChatRepository
 import dev.pocketai.app.data.repo.RoomCliSkillRepository
 import dev.pocketai.app.data.repo.RoomEventLogRepository
@@ -23,6 +26,8 @@ import dev.pocketai.app.domain.mcp.UnsupportedLocalMcpBridge
 import dev.pocketai.app.domain.provider.ChatStreamClient
 import dev.pocketai.app.domain.provider.ProviderAdapterRegistry
 import dev.pocketai.app.domain.repository.AppInfoRepository
+import dev.pocketai.app.domain.repository.AccountRepository
+import dev.pocketai.app.domain.repository.AuthRepository
 import dev.pocketai.app.domain.repository.ChatRepository
 import dev.pocketai.app.domain.repository.CliSkillRepository
 import dev.pocketai.app.domain.repository.EventLogRepository
@@ -47,6 +52,7 @@ class AppContainer(private val context: Context) {
     private val database: PocketAiDatabase by lazy { PocketAiDatabase.create(context) }
     private val dao: PocketAiDao by lazy { database.dao() }
     private val dataStore: AppSettingsDataStore by lazy { AppSettingsDataStore(context) }
+    private val accountDataStore: AccountDataStore by lazy { AccountDataStore(context) }
     private val httpClient: HttpClient by lazy { HttpClientFactory.create() }
     private val json: Json by lazy { Json { ignoreUnknownKeys = true; explicitNulls = false } }
     private val redactor: SecretRedactor by lazy { SecretRedactor() }
@@ -67,6 +73,8 @@ class AppContainer(private val context: Context) {
     val eventLog: EventLogRepository by lazy { RoomEventLogRepository(dao) }
     val settings: SettingsRepository by lazy { DataStoreSettingsRepository(dataStore) }
     val appInfo: AppInfoRepository by lazy { AppInfoRepositoryImpl(context) }
+    val authRepository: AuthRepository by lazy { FirebaseAuthRepository(context) }
+    val accountRepository: AccountRepository by lazy { AccountRepositoryImpl(accountDataStore) }
     val providerRepository: ProviderRepository by lazy {
         RoomProviderRepository(dao, credentialStore, registry, httpClient, eventLog)
     }

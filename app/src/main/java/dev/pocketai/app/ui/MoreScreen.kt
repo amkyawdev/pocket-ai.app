@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
@@ -40,6 +41,7 @@ data class MoreLink(
 )
 
 private val moreLinks = listOf(
+    MoreLink(Routes.ACCOUNT, "Account", "Sign in with phone · SMS code", Icons.Outlined.AccountCircle),
     MoreLink(Routes.SKILLS, "CLI Skills", "Registry of CLI skills and runtime status", Icons.Outlined.Terminal),
     MoreLink(Routes.SDK, "SDK & Runtime Manager", "Bundled SDKs, runtimes and versions", Icons.Outlined.Memory),
     MoreLink(Routes.SECURITY, "Security Center", "Permissions, vault, redaction, guidance", Icons.Outlined.Security),

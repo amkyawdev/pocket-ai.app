@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
@@ -110,6 +111,17 @@ fun SettingsScreen(onBack: () -> Unit, onNavigate: (String) -> Unit, container: 
             }
             item { SectionHeader(title = "App information") }
             item {
+                GlowCard(onClick = { onNavigate(Routes.ACCOUNT) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = PocketColors.Accent)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Account", style = MaterialTheme.typography.titleSmall, color = PocketColors.TextPrimary)
+                            Text("Sign in with phone · SMS code", style = MaterialTheme.typography.labelSmall, color = PocketColors.TextMuted)
+                        }
+                    }
+                }
+                Spacer(Modifier.padding(top = 10.dp))
                 GlowCard(onClick = { onNavigate(Routes.DOCS) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Description, contentDescription = null, tint = PocketColors.Accent)

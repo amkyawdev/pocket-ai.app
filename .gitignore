@@ -20,3 +20,6 @@ captures/
 
 # Agent memory (not part of the product)
 .openhands/
+
+# Firebase config is provided via CI secret (GOOGLE_SERVICES_JSON), not committed.
+app/google-services.json
