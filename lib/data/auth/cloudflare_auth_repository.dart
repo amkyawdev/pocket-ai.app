@@ -44,17 +44,17 @@ class CloudflareAuthRepository implements AuthRepository {
   String? _statusError(Map<String, dynamic> body, int status) {
     final code = body['error'] as String?;
     if (status == 403 && code == 'pending_approval') {
-      return 'Your account is awaiting approval from the admin (Telegram). '
-          'You can log in once it is approved.';
+      return 'အကောင့်ကို admin (Telegram) မှ အတည်ပြုရန် စောင့်ဆိုင်းနေပါသည်။ '
+          'Approve ဖြစ်ပြီးမှ Login ဝင်နိုင်ပါမည်။';
     }
     if (status == 403 && code == 'rejected') {
-      return 'Your registration was rejected by the admin.';
+      return 'သင့်အကောင့်ကို admin မှ ပယ်ချထားပါသည်။';
     }
     if (status == 409 && code == 'email_exists') {
-      return 'An account already exists for that email.';
+      return 'ဒီအီးမေးလ်နဲ့ အကောင့်ရှိပြီးဖြစ်ပါသည်။';
     }
     if ((status == 400 || status == 401) && code == 'invalid_credentials') {
-      return 'Incorrect email or password.';
+      return 'အီးမေးလ် သို့မဟုတ် စကားဝှက် မှားနေပါသည်။';
     }
     return null;
   }
@@ -102,8 +102,7 @@ class CloudflareAuthRepository implements AuthRepository {
     final body = _decodeBody(res);
     if (res.statusCode == 201) {
       throw ValidationException(
-        'Registration submitted — you will be able to log in after the admin '
-        'approves your account on Telegram.',
+        'Register တင်သွင်းပြီးပါပြီ — admin (Telegram) Approve လုပ်ပြီးမှ Login ဝင်နိုင်ပါမည်။',
       );
     }
     _toException(body, res.statusCode);

@@ -36,6 +36,9 @@ abstract class RenderService {
     required String title,
     required RenderPreset preset,
     required FileLocations locations,
+    String? inputVideoPath,
+    int durationMs = 0,
+    List<String> effects = const [],
   });
 }
 

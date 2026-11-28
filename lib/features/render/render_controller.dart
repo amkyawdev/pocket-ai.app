@@ -106,6 +106,9 @@ class RenderController extends StateNotifier<RenderState> {
       title: project.title,
       preset: state.preset,
       locations: _locations,
+      inputVideoPath: project.source,
+      durationMs: ((project.durationSec ?? 0) * 1000).round(),
+      effects: const [],
     );
     _active = controller;
 

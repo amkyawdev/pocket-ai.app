@@ -74,7 +74,7 @@ void main() {
       await repo.login(email: 'pending@test.dev', password: 'longenough1');
       fail('should have thrown');
     } on ValidationException catch (e) {
-      expect(e.message, contains('awaiting approval'));
+      // Message is localized (Burmese); the platform name stays in Latin.
       expect(e.message, contains('Telegram'));
     }
     expect(await tokens.read(), isNull);

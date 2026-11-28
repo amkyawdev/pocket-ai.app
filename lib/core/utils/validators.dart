@@ -33,12 +33,12 @@ class Validators {
 
   static FieldResult email(String? input) {
     final value = input?.trim() ?? '';
-    if (value.isEmpty) return const FieldResult.invalid('Email is required.');
+    if (value.isEmpty) return const FieldResult.invalid('အီးမေးလ် ထည့်ရန် လိုအပ်ပါသည်။');
     if (value.length > 254) {
-      return const FieldResult.invalid('Email is too long.');
+      return const FieldResult.invalid('အီးမေးလ် ရှည်လွန်းနေပါသည်။');
     }
     if (!_emailRe.hasMatch(value)) {
-      return const FieldResult.invalid('Enter a valid email address.');
+      return const FieldResult.invalid('မှန်ကန်သော အီးမေးလ် ထည့်ပါ။');
     }
     return const FieldResult.valid();
   }
@@ -46,16 +46,16 @@ class Validators {
   static FieldResult password(String? input) {
     final value = input ?? '';
     if (value.isEmpty) {
-      return const FieldResult.invalid('Password is required.');
+      return const FieldResult.invalid('စကားဝှက် ထည့်ရန် လိုအပ်ပါသည်။');
     }
     if (value.length < 8) {
       return const FieldResult.invalid(
-        'Password must be at least 8 characters.',
+        'စကားဝှက်သည် အနည်းဆုံး ၈ လုံး ရှိရပါမည်။',
       );
     }
     if (value.length > 128) {
       return const FieldResult.invalid(
-        'Password must be at most 128 characters.',
+        'စကားဝှက်သည် အများဆုံး ၁၂၈ လုံး ဖြစ်ရပါမည်။',
       );
     }
     return const FieldResult.valid();
@@ -63,17 +63,17 @@ class Validators {
 
   static FieldResult confirmPassword(String? input, String password) {
     if (input == null || input.isEmpty) {
-      return const FieldResult.invalid('Please confirm your password.');
+      return const FieldResult.invalid('စကားဝှက်ကို အတည်ပြုပေးပါ။');
     }
     if (input != password) {
-      return const FieldResult.invalid('Passwords do not match.');
+      return const FieldResult.invalid('စကားဝှက်များ မကိုက်ညီပါ။');
     }
     return const FieldResult.valid();
   }
 
   static FieldResult notEmpty(String? input, {String label = 'This field'}) {
     final value = input?.trim() ?? '';
-    if (value.isEmpty) return FieldResult.invalid('$label is required.');
+    if (value.isEmpty) return FieldResult.invalid('$label ထည့်ရန် လိုအပ်ပါသည်။');
     return const FieldResult.valid();
   }
 

@@ -12,6 +12,7 @@ import '../../services/movie_recap/media_probe.dart';
 import '../../services/movie_recap/scene_baseline.dart';
 import '../../services/recap/recap_service.dart';
 import '../../services/recap/source_validator.dart';
+import '../../services/render/ffmpeg_render_service.dart';
 import '../../services/render/render_service.dart' as svc;
 import '../../shared/models/movie_recap.dart';
 import '../../shared/models/recap_script.dart';
@@ -360,7 +361,7 @@ class MovieRecapController extends StateNotifier<MovieRecapUiState> {
 
     p.update('Rendering export', 0.9);
     p.checkCancelled();
-    await _demoExport(project);
+    await _export(project, p);
   }
 
   Future<RecapScript> _generateScript(
@@ -420,17 +421,48 @@ class MovieRecapController extends StateNotifier<MovieRecapUiState> {
     }
   }
 
-  Future<void> _demoExport(MovieRecapProject project) async {
-    final file = await svc.RenderArtifact.writeManifest(
-      _locations,
-      project.id,
-      project.title,
-      const RenderPreset(),
+  Future<void> _export(MovieRecapProject project, JobProgress p) async {
+    // No video source (e.g. transcript-only) — write an honest manifest instead.
+    if (project.sourcePath == null) {
+      final file = await svc.RenderArtifact.writeManifest(
+        _locations,
+        project.id,
+        project.title,
+        const RenderPreset(),
+      );
+      final saved = await _repo.update(project.copyWith(status: 'exported'));
+      state = state.copyWith(
+        current: saved,
+        info: 'No video source — wrote manifest: ${file.path}',
+      );
+      return;
+    }
+    p.update('Rendering export', 0.9);
+    final controller = FfmpegRenderService().start(
+      projectId: project.id,
+      title: project.title,
+      preset: const RenderPreset(),
+      locations: _locations,
+      inputVideoPath: project.sourcePath,
+      durationMs: project.media?.durationMs ?? 0,
+      effects: project.effects,
     );
-    final saved = await _repo.update(project.copyWith(status: 'exported'));
+    String? outputPath;
+    String? error;
+    await for (final e in controller.events) {
+      if (e.status == RenderStatus.running) {
+        p.update('Rendering export', (0.9 + e.progress * 0.1).clamp(0.9, 1.0));
+      }
+      if (e.outputPath != null) outputPath = e.outputPath;
+      if (e.error != null) error = e.error;
+    }
+    if (error != null) throw Exception(error);
+    final saved = await _repo.update(
+      project.copyWith(status: 'exported', outputPath: outputPath),
+    );
     state = state.copyWith(
       current: saved,
-      info: 'Demo export manifest written: ${file.path}',
+      info: 'Exported: ${outputPath ?? ''}',
     );
   }
 }

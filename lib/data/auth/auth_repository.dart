@@ -122,7 +122,7 @@ class LocalDemoAuthRepository implements AuthRepository {
     final normalized = email.trim().toLowerCase();
     if (await _find(normalized) != null) {
       throw ValidationException(
-        'An account already exists for that email. Try logging in instead.',
+        'ဒီအီးမေးလ်နဲ့ အကောင့်ရှိပြီးဖြစ်ပါသည်။ Login ဝင်ပါ။',
       );
     }
     final user = PsUser(
@@ -148,13 +148,13 @@ class LocalDemoAuthRepository implements AuthRepository {
     final existing = await _find(normalized);
     if (existing == null) {
       throw ValidationException(
-        'No account found for that email. Register first.',
+        'ဒီအီးမေးလ်အတွက် အကောင့်မရှိပါ။ အရင် Register လုပ်ပါ။',
       );
     }
     final salt = existing['salt'] as String? ?? '';
     final hash = existing['hash'] as String? ?? '';
     if (!PasswordHasher.verify(password, salt, hash)) {
-      throw ValidationException('Incorrect email or password.');
+      throw ValidationException('အီးမေးလ် သို့မဟုတ် စကားဝှက် မှားနေပါသည်။');
     }
     final user = PsUser.fromJson(existing['user'] as Map<String, dynamic>);
     await _persist(user, session: true, salt: salt, hash: hash);

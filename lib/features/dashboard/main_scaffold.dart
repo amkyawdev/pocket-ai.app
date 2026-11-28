@@ -95,11 +95,10 @@ class _PrimaryNav extends StatelessWidget {
   final String location;
 
   static const _destinations = <(IconData, String, String)>[
-    (Icons.home_rounded, 'Home', GoRoutes.dashboard),
-    (Icons.folder_copy_outlined, 'Projects', GoRoutes.movieRecap),
-    (Icons.auto_fix_high_rounded, 'Tools', GoRoutes.movieEffects),
+    (Icons.home_rounded, 'Dashboard', GoRoutes.dashboard),
+    (Icons.movie_creation_outlined, 'Editor', GoRoutes.editor),
+    (Icons.auto_awesome_rounded, 'Auto Recap', GoRoutes.movieRecap),
     (Icons.settings_outlined, 'Settings', GoRoutes.settings),
-    (Icons.info_outline_rounded, 'About', GoRoutes.about),
   ];
 
   int get _index {
@@ -138,22 +137,12 @@ class _AppDrawer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final items = <(IconData, String, String)>[
-      (Icons.dashboard_outlined, 'Dashboard', GoRoutes.dashboard),
-      (Icons.auto_awesome_rounded, 'Generate Recap', GoRoutes.recap),
-      (Icons.theaters_outlined, 'Automatic Movie Recap', GoRoutes.movieRecap),
-      (
-        Icons.precision_manufacturing_outlined,
-        'Movie Auto Engine',
-        GoRoutes.movieAutoEngine,
-      ),
-      (Icons.movie_creation_outlined, 'Manual Editing', GoRoutes.editor),
-      (Icons.movie_filter_outlined, 'Render', GoRoutes.render),
-      (Icons.subtitles_outlined, 'Subtitles', GoRoutes.subtitles),
-      (Icons.key_outlined, 'API Keys & Recap Model', GoRoutes.apiKeys),
+      (Icons.home_rounded, 'Dashboard', GoRoutes.dashboard),
+      (Icons.movie_creation_outlined, 'Editor', GoRoutes.editor),
+      (Icons.auto_awesome_rounded, 'Auto Recap', GoRoutes.movieRecap),
       (Icons.settings_outlined, 'Settings', GoRoutes.settings),
+      (Icons.key_outlined, 'API Keys & Models', GoRoutes.apiKeys),
       (Icons.info_outline_rounded, 'About', GoRoutes.about),
-      (Icons.admin_panel_settings_outlined, 'Admin', GoRoutes.admin),
-      (Icons.menu_book_outlined, 'Docs', GoRoutes.docs),
     ];
 
     return Drawer(
@@ -221,7 +210,7 @@ class _AppDrawer extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'Pocket Studio v0.2.2',
+                'Pocket Studio v0.2.3',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
                 ),

@@ -2,6 +2,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // IMG.LY CE.SDK (video/motion/effects editor) artifacts.
+        maven { url = uri("https://maven.img.ly/maven") }
     }
 }
 

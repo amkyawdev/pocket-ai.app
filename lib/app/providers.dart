@@ -21,7 +21,7 @@ import '../features/render/render_controller.dart';
 import '../features/subtitles/subtitles_controller.dart';
 import '../services/editing/timeline_controller.dart';
 import '../services/recap/recap_service.dart';
-import '../services/render/demo_render_service.dart';
+import '../services/render/ffmpeg_render_service.dart';
 import '../services/render/render_service.dart' hide RenderController;
 import '../services/subtitles/translation_service.dart';
 import '../shared/models/project.dart';
@@ -73,7 +73,7 @@ final subtitleRepositoryProvider = Provider<SubtitleRepository>(
 );
 
 final renderServiceProvider = Provider<RenderService>(
-  (ref) => DemoRenderService(),
+  (ref) => FfmpegRenderService(),
 );
 
 final recapServiceProvider = Provider<RecapService>(
