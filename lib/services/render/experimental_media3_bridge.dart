@@ -19,6 +19,15 @@ class ExperimentalMedia3Bridge {
     );
   }
 
+  /// Wait for the native event listener to be attached before starting.
+  Future<void> waitUntilReady() async {
+    for (var i = 0; i < 40; i++) {
+      if (await _methods.invokeMethod<bool>('ready') == true) return;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    throw StateError('Media3 event listener did not become ready.');
+  }
+
   /// Subscribe to [events] before calling start. Output must not already exist.
   Future<void> start({
     required String input,

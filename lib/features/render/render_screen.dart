@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +9,7 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
 import '../../shared/models/project.dart';
+import '../../services/render/experimental_media3_bridge.dart';
 import '../../shared/models/movie_recap.dart';
 import '../../shared/models/render.dart';
 import '../../shared/widgets/compact_action_button.dart';
@@ -24,6 +28,8 @@ class RenderScreen extends ConsumerStatefulWidget {
 }
 
 class _RenderScreenState extends ConsumerState<RenderScreen> {
+  bool _media3Busy = false;
+  static const _enableMedia3 = bool.fromEnvironment('EXPERIMENTAL_MEDIA3');
   @override
   void initState() {
     super.initState();
@@ -78,7 +84,7 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
         _ProjectSelector(
           projects: state.projects,
           selected: state.selectedProject,
-          onChanged: controller.selectProject,
+          onChanged: _media3Busy ? null : controller.selectProject,
           onNew: () => context.go(GoRoutes.recap),
         ),
         if (!projects.isLoading && !projects.hasError && state.selectedProject == null) ...[
@@ -99,7 +105,17 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
           const SizedBox(height: 14),
           _PreviewPane(preset: state.preset),
           const SizedBox(height: 8),
-          _ProgressCard(state: state),
+          _ProgressCard(state: state, media3Busy: _media3Busy),
+          if (_enableMedia3 && Platform.isAndroid) ...[
+            const SizedBox(height: 14),
+            _Media3Experiment(
+              key: ValueKey(state.selectedProject!.id),
+              project: state.selectedProject!,
+              editorProject: widget.editorProject,
+              ffmpegBusy: state.busy,
+              onBusy: (busy) { if (mounted) setState(() => _media3Busy = busy); },
+            ),
+          ],
           const SizedBox(height: 14),
           _CommandPreview(command: controller.previewCommand),
         ],
@@ -118,7 +134,7 @@ class _ProjectSelector extends StatelessWidget {
 
   final List<Project> projects;
   final Project? selected;
-  final ValueChanged<Project?> onChanged;
+  final ValueChanged<Project?>? onChanged;
   final VoidCallback onNew;
 
   @override
@@ -347,8 +363,9 @@ class _PreviewPane extends StatelessWidget {
 }
 
 class _ProgressCard extends ConsumerWidget {
-  const _ProgressCard({required this.state});
+  const _ProgressCard({required this.state, required this.media3Busy});
   final RenderState state;
+  final bool media3Busy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -454,7 +471,7 @@ class _ProgressCard extends ConsumerWidget {
                       : 'Start render',
                   icon: Icons.movie_filter_outlined,
                   expand: false,
-                  onPressed: state.selectedProject == null
+                  onPressed: state.selectedProject == null || media3Busy
                       ? null
                       : () async {
                           await controller.start();
@@ -513,6 +530,141 @@ class _CommandPreview extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+
+/// Opt-in development-only Media3 flow. Preserves original geometry and speed;
+/// it does not claim to apply the FFmpeg preset, effects, or subtitle overlays.
+class _Media3Experiment extends ConsumerStatefulWidget {
+  const _Media3Experiment({
+    super.key, required this.project, required this.editorProject,
+    required this.ffmpegBusy, required this.onBusy,
+  });
+  final Project project;
+  final MovieRecapProject? editorProject;
+  final bool ffmpegBusy;
+  final ValueChanged<bool> onBusy;
+
+  @override
+  ConsumerState<_Media3Experiment> createState() => _Media3ExperimentState();
+}
+
+class _Media3ExperimentState extends ConsumerState<_Media3Experiment> {
+  final _bridge = ExperimentalMedia3Bridge();
+  StreamSubscription<Map<String, dynamic>>? _subscription;
+  bool _running = false;
+  bool _cancelRequested = false;
+  double? _progress;
+  String? _message;
+
+  Future<void> _start() async {
+    final source = widget.project.source;
+    if (source == null || source.isEmpty || _running || widget.ffmpegBusy) return;
+    setState(() { _running = true; _progress = null; _message = null; });
+    _cancelRequested = false;
+    widget.onBusy(true);
+    try {
+      _subscription = _bridge.events.listen((event) {
+        if (!mounted) return;
+        final status = event['status'];
+        if (status == 'running') {
+          final percent = event['progress'];
+          if (percent is num) setState(() => _progress = (percent / 100).clamp(0.0, 1.0));
+        } else if (status == 'done' || status == 'error' || status == 'cancelled') {
+          setState(() {
+            _running = false;
+            _message = status == 'done'
+                ? 'Media3 reported success: ${event['output']}'
+                : status == 'error'
+                    ? 'Media3 error: ${event['message']}'
+                    : 'Media3 export cancelled.';
+          });
+          widget.onBusy(false);
+          _subscription?.cancel();
+          _subscription = null;
+        }
+      }, onError: (Object error) {
+        if (!mounted) return;
+        setState(() { _running = false; _message = 'Media3 event error: $error'; });
+        widget.onBusy(false);
+      });
+      await _bridge.waitUntilReady();
+      if (!mounted || _cancelRequested) return;
+      final directory = await ref.read(locationsProvider).renderOutput();
+      if (!mounted || _cancelRequested) return;
+      final output = '${directory.path}/media3_${DateTime.now().microsecondsSinceEpoch}.mp4';
+      await _bridge.start(
+        input: source,
+        output: output,
+        startMs: widget.editorProject?.trimStartMs ?? 0,
+        endMs: widget.editorProject?.trimEndMs ?? 0,
+      );
+      if (_cancelRequested || !mounted) await _bridge.cancel();
+    } catch (error) {
+      await _subscription?.cancel();
+      _subscription = null;
+      if (!mounted) return;
+      setState(() { _running = false; _message = 'Media3 could not start: $error'; });
+      widget.onBusy(false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    _cancelRequested = true;
+    try {
+      await _bridge.cancel();
+    } catch (error) {
+      if (mounted) setState(() => _message = 'Could not cancel Media3: $error');
+    } finally {
+      await _subscription?.cancel();
+      _subscription = null;
+      if (mounted) {
+        setState(() => _running = false);
+        widget.onBusy(false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancelRequested = true;
+    if (_running) _bridge.cancel().catchError((_) {});
+    _subscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final edited = widget.editorProject;
+    final unsupported = edited != null && (edited.effects.isNotEmpty || edited.speed != 1.0);
+    final noVideo = widget.project.source == null || widget.project.sourceType != 'video';
+    return GlowCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Experimental Media3 export', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          const Text('Android only. Uses the original video geometry and frame rate with optional trim. '
+              'The output settings above, speed, effects, subtitles and watermark are not applied. '
+              'No automatic FFmpeg fallback. This has not been device-tested.'),
+          if (unsupported) const Text('Remove effects and reset speed to 1× before trying Media3.'),
+          if (_message != null) Padding(
+            padding: const EdgeInsets.only(top: 8), child: Text(_message!),
+          ),
+          if (_running) ...[
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: _progress),
+          ],
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _running ? _cancel : (widget.ffmpegBusy || unsupported || noVideo ? null : _start),
+            icon: Icon(_running ? Icons.stop_rounded : Icons.science_outlined),
+            label: Text(_running ? 'Cancel Media3' : 'Try Media3 (experimental)'),
+          ),
+        ],
+      ),
     );
   }
 }

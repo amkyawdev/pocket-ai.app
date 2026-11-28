@@ -42,6 +42,7 @@ class Media3Exporter(context: Context, messenger: BinaryMessenger) {
                 "start" -> start(call.argument<String>("input"), call.argument<String>("output"),
                     call.argument<Number>("startMs")?.toLong() ?: 0L,
                     call.argument<Number>("endMs")?.toLong() ?: 0L, result)
+                "ready" -> result.success(sink != null)
                 "cancel" -> {
                     stop(deletePartial = true)
                     sink?.success(mapOf("status" to "cancelled"))
