@@ -23,6 +23,8 @@ class FfmpegRenderService implements RenderService {
     String? inputVideoPath,
     int durationMs = 0,
     List<String> effects = const [],
+    int trimStartMs = 0,
+    int trimEndMs = 0,
   }) {
     final controller = StreamController<RenderEvent>();
     FFmpegSession? session;
@@ -140,6 +142,8 @@ class FfmpegRenderService implements RenderService {
     required String input,
     required String output,
     required List<String> effects,
+    int trimStartMs = 0,
+    int trimEndMs = 0,
   }) {
     final d = preset.dimensions;
     final filters = <String>[
@@ -157,7 +161,11 @@ class FfmpegRenderService implements RenderService {
     final af = preset.speed != 1.0
         ? '-af atempo=${preset.speed.toStringAsFixed(2)} '
         : '';
-    return '-y -i "$input" -vf "$vf" ${af}-r ${preset.fps} -c:v libx264 '
+    final trim = (trimEndMs > trimStartMs && trimStartMs >= 0)
+        ? '-ss ${(trimStartMs / 1000).toStringAsFixed(3)} '
+              '-to ${(trimEndMs / 1000).toStringAsFixed(3)} '
+        : '';
+    return '-y ${trim}-i "$input" -vf "$vf" ${af}-r ${preset.fps} -c:v libx264 '
         '-preset medium -crf 23 -pix_fmt yuv420p -c:a aac -b:a 192k '
         '-movflags +faststart "$output"';
   }

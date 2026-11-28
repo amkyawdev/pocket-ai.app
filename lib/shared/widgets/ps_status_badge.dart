@@ -11,7 +11,10 @@ class PsStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, label) = switch (status) {
-      'generating' || 'processing' || 'queued' || 'running' => (AppColors.amber, status),
+      'generating' ||
+      'processing' ||
+      'queued' ||
+      'running' => (AppColors.amber, status),
       'rendering' => (AppColors.electricBlue, 'Rendering'),
       'error' || 'rejected' => (AppColors.danger, 'Error'),
       'exported' || 'done' || 'approved' => (AppColors.aqua, _title()),

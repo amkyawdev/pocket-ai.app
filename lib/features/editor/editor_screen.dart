@@ -10,9 +10,9 @@ import '../../app/router.dart';
 import '../../app/theme/colors.dart';
 import '../../core/utils/time_format.dart';
 import '../../shared/widgets/compact_action_button.dart';
-import '../../shared/widgets/demo_banner.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_button.dart';
+import '../../shared/models/movie_recap.dart';
 
 /// Editing Studio — real live preview of the project video (video_player) with
 /// play/pause/seek + subtitle overlay, plus a timeline strip and tool rail.
@@ -164,15 +164,78 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
           child: _ToolRail(onExport: () => context.go(GoRoutes.render)),
         ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: DemoBanner(
-            text:
-                'Live preview plays your imported video. Trim/split/effects are '
-                'recorded for export; final encoding runs in Render (FFmpeg).',
-          ),
-        ),
+        _trimSpeedPanel(context),
       ],
+    );
+  }
+
+  /// Real trim in/out + speed. These values are applied by the FFmpeg export.
+  Widget _trimSpeedPanel(BuildContext context) {
+    final theme = Theme.of(context);
+    final project = ref.read(movieRecapControllerProvider).current;
+    if (project == null) return const SizedBox.shrink();
+    final maxMs = (project.media?.durationMs ?? 0) > 0
+        ? project.media!.durationMs.toDouble()
+        : (project.trimEndMs > 0 ? project.trimEndMs.toDouble() : 30000.0);
+    final start = project.trimStartMs.toDouble().clamp(0.0, maxMs);
+    final end = (project.trimEndMs > 0 ? project.trimEndMs.toDouble() : maxMs)
+        .clamp(start, maxMs);
+    final controller = ref.read(movieRecapControllerProvider.notifier);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text(
+                'Trim',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${TimeFormat.clock(start.round())} – ${TimeFormat.clock(end.round())}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.electricBlueBright,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          RangeSlider(
+            values: RangeValues(start, end),
+            max: maxMs,
+            onChangeEnd: (v) => controller.saveProject(
+              project.copyWith(
+                trimStartMs: v.start.round(),
+                trimEndMs: v.end.round(),
+              ),
+            ),
+            onChanged: (_) {},
+          ),
+          Row(
+            children: [
+              Text(
+                'Speed',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              for (final s in const [0.5, 1.0, 1.5, 2.0]) ...[
+                ChoiceChip(
+                  label: Text('${s}×'),
+                  selected: project.speed == s,
+                  onSelected: (_) =>
+                      controller.saveProject(project.copyWith(speed: s)),
+                ),
+                const SizedBox(width: 6),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -338,7 +401,7 @@ class _TimelineStrip extends StatelessWidget {
     required this.video,
     required this.onSeek,
   });
-  final dynamic project;
+  final MovieRecapProject? project;
   final VideoPlayerController? video;
   final ValueChanged<int> onSeek;
 

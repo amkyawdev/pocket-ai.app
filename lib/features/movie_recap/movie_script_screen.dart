@@ -7,7 +7,6 @@ import '../../app/router.dart';
 import '../../app/theme/colors.dart';
 import '../../shared/design/ps_design.dart';
 import '../../shared/models/recap_script.dart';
-import '../../shared/widgets/demo_banner.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_button.dart';
 import '../../shared/widgets/state_views.dart';
@@ -205,10 +204,6 @@ class _MovieScriptScreenState extends ConsumerState<MovieScriptScreen> {
                         },
                 ),
                 const SizedBox(height: 10),
-                if (script?.modelId == 'demo')
-                  const DemoBanner(
-                    text: 'This script is a demo — no model was called.',
-                  ),
               ] else ...[
                 PsSectionHeader(
                   title: 'Scene Mapping',

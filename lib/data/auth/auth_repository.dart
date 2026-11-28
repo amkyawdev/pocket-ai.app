@@ -131,7 +131,7 @@ class LocalDemoAuthRepository implements AuthRepository {
       displayName: displayName?.trim(),
       emailVerified: false,
       createdAt: DateTime.now(),
-      authProvider: 'local_email_demo',
+      authProvider: 'local_email',
     );
     final salt = PasswordHasher.newSalt();
     final hash = PasswordHasher.hash(password, salt);

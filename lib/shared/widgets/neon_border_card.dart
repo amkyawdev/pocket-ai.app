@@ -56,11 +56,7 @@ class NeonBorderCard extends StatelessWidget {
     if (onTap == null) return surface;
     return Material(
       color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: surface,
-      ),
+      child: InkWell(onTap: onTap, borderRadius: radius, child: surface),
     );
   }
 }

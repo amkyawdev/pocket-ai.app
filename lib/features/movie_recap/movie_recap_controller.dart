@@ -441,11 +441,13 @@ class MovieRecapController extends StateNotifier<MovieRecapUiState> {
     final controller = FfmpegRenderService().start(
       projectId: project.id,
       title: project.title,
-      preset: const RenderPreset(),
+      preset: RenderPreset(speed: project.speed),
       locations: _locations,
       inputVideoPath: project.sourcePath,
       durationMs: project.media?.durationMs ?? 0,
       effects: project.effects,
+      trimStartMs: project.trimStartMs,
+      trimEndMs: project.trimEndMs,
     );
     String? outputPath;
     String? error;

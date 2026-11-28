@@ -16,11 +16,7 @@ class AppBackgroundImage {
 /// so content stays readable. Falls back to the theme gradient when no URL is
 /// configured or the image cannot load (offline/blocked) — never a broken tile.
 class PageBackground extends StatelessWidget {
-  const PageBackground({
-    super.key,
-    required this.child,
-    this.opacity = 0.22,
-  });
+  const PageBackground({super.key, required this.child, this.opacity = 0.22});
 
   final Widget child;
   final double opacity;

@@ -23,7 +23,7 @@ class PsUser {
   /// e.g. `local_email_demo`, `google`, `firebase`, `supabase`.
   final String authProvider;
 
-  bool get isDemo => authProvider == 'local_email_demo';
+  bool get isDemo => authProvider == 'local_email';
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -41,7 +41,7 @@ class PsUser {
     emailVerified: json['emailVerified'] as bool? ?? false,
     createdAt:
         DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
-    authProvider: json['authProvider'] as String? ?? 'local_email_demo',
+    authProvider: json['authProvider'] as String? ?? 'local_email',
   );
 
   PsUser copyWith({String? displayName, bool? emailVerified}) => PsUser(

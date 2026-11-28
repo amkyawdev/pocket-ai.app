@@ -30,7 +30,12 @@ class PsBrandMark extends StatelessWidget {
           ),
         ],
       ),
-      child: SvgIcon('assets/svg/brand_mark.svg', size: size, fallback: Icons.bolt_rounded, color: Colors.white),
+      child: SvgIcon(
+        'assets/svg/brand_mark.svg',
+        size: size,
+        fallback: Icons.bolt_rounded,
+        color: Colors.white,
+      ),
     );
   }
 }

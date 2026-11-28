@@ -81,13 +81,17 @@ class ApiClient {
           .delete(
             Uri.parse(url),
             headers: headers,
-            body: body is String ? body : (body == null ? null : jsonEncode(body)),
+            body: body is String
+                ? body
+                : (body == null ? null : jsonEncode(body)),
           )
           .timeout(deadline);
       return res;
     } on TimeoutException {
-      throw NetworkException('Request timed out after ${deadline.inSeconds}s.',
-          details: url);
+      throw NetworkException(
+        'Request timed out after ${deadline.inSeconds}s.',
+        details: url,
+      );
     } on SocketException catch (e) {
       throw NetworkException('Could not reach the server.', details: e.message);
     } on http.ClientException catch (e) {

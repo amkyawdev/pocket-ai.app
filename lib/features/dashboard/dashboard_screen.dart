@@ -70,7 +70,7 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 22),
-          SectionHeader(title: 'Quick tools', trailing: _DemoPill()),
+          SectionHeader(title: 'Quick tools'),
           const SizedBox(height: 4),
           _QuickTools(),
           const SizedBox(height: 22),
@@ -281,26 +281,6 @@ class _ProjectGridTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DemoPill extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-    decoration: BoxDecoration(
-      color: AppColors.amber.withValues(alpha: 0.14),
-      borderRadius: BorderRadius.circular(8),
-    ),
-    child: const Text(
-      'DEMO',
-      style: TextStyle(
-        color: AppColors.amber,
-        fontSize: 10,
-        fontWeight: FontWeight.w800,
-        letterSpacing: 0.8,
-      ),
-    ),
-  );
 }
 
 /// Gradient welcome banner (sample design: "Welcome back, {name} 👋").

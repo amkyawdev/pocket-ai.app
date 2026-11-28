@@ -71,18 +71,7 @@ class MainScaffold extends ConsumerWidget {
         ],
       ),
       drawer: _AppDrawer(userEmail: auth.user?.email),
-      body: PageBackground(
-        child: Column(
-          children: [
-            if (auth.isAuthenticated &&
-                auth.user != null &&
-                !auth.user!.emailVerified &&
-                auth.user!.isDemo)
-              _VerifyEmailBanner(userEmail: auth.user!.email),
-            Expanded(child: child),
-          ],
-        ),
-      ),
+      body: PageBackground(child: child),
       bottomNavigationBar: _PrimaryNav(location: location),
     );
   }
@@ -210,7 +199,7 @@ class _AppDrawer extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                'Pocket Studio v0.2.3',
+                'Pocket Studio v0.2.4',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
                 ),
@@ -265,57 +254,6 @@ class _DrawerItem extends ConsumerWidget {
             Navigator.of(context).pop();
             if (route != null) context.go(route!);
           },
-    );
-  }
-}
-
-class _VerifyEmailBanner extends ConsumerWidget {
-  const _VerifyEmailBanner({required this.userEmail});
-
-  final String userEmail;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    return Container(
-      color: AppColors.amber.withValues(alpha: 0.14),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.mark_email_unread_outlined,
-            size: 18,
-            color: AppColors.amber,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Verify your email ($userEmail)',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.amber,
-                  ),
-                ),
-                Text(
-                  'Demo build has no email backend — use "Simulate verification".',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                    fontSize: 11.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          TextButton(
-            onPressed: () =>
-                ref.read(authStateProvider.notifier).markEmailVerified(),
-            child: const Text('Simulate'),
-          ),
-        ],
-      ),
     );
   }
 }

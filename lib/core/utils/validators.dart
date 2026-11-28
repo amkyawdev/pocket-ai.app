@@ -33,7 +33,8 @@ class Validators {
 
   static FieldResult email(String? input) {
     final value = input?.trim() ?? '';
-    if (value.isEmpty) return const FieldResult.invalid('အီးမေးလ် ထည့်ရန် လိုအပ်ပါသည်။');
+    if (value.isEmpty)
+      return const FieldResult.invalid('အီးမေးလ် ထည့်ရန် လိုအပ်ပါသည်။');
     if (value.length > 254) {
       return const FieldResult.invalid('အီးမေးလ် ရှည်လွန်းနေပါသည်။');
     }
@@ -73,7 +74,8 @@ class Validators {
 
   static FieldResult notEmpty(String? input, {String label = 'This field'}) {
     final value = input?.trim() ?? '';
-    if (value.isEmpty) return FieldResult.invalid('$label ထည့်ရန် လိုအပ်ပါသည်။');
+    if (value.isEmpty)
+      return FieldResult.invalid('$label ထည့်ရန် လိုအပ်ပါသည်။');
     return const FieldResult.valid();
   }
 

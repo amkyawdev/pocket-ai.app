@@ -31,6 +31,9 @@ class SettingsScreen extends ConsumerWidget {
         const SizedBox(height: 18),
         const SectionHeader(title: 'Profile & privacy'),
         const _ProfileSection(),
+        const SizedBox(height: 18),
+        const SectionHeader(title: 'Tools & info'),
+        const _MoreSection(),
       ],
     );
   }
@@ -420,16 +423,7 @@ class _ProfileSection extends ConsumerWidget {
               ),
             ),
             subtitle: Text(user?.email ?? ''),
-            trailing: user?.isDemo == true
-                ? const Text(
-                    'DEMO',
-                    style: TextStyle(
-                      color: AppColors.amber,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  )
-                : null,
+            trailing: null,
           ),
           const Divider(),
           TextButton.icon(
@@ -446,6 +440,38 @@ class _ProfileSection extends ConsumerWidget {
             icon: const Icon(Icons.delete_forever_outlined, size: 18),
             label: const Text('Delete account'),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MoreSection extends StatelessWidget {
+  const _MoreSection();
+
+  @override
+  Widget build(BuildContext context) {
+    const rows = <(IconData, String, String)>[
+      (Icons.key_outlined, 'API Keys & Models', '/app/api-keys'),
+      (Icons.subtitles_outlined, 'Subtitle Studio', '/app/movie-subtitles'),
+      (Icons.auto_fix_high_rounded, 'Motion Effects', '/app/movie-effects'),
+      (Icons.movie_filter_outlined, 'Render & Export', '/app/render'),
+      (Icons.menu_book_outlined, 'Documentation', '/app/docs'),
+      (Icons.admin_panel_settings_outlined, 'Admin', '/app/admin'),
+      (Icons.info_outline_rounded, 'About', '/app/about'),
+    ];
+    return GlowCard(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        children: [
+          for (final (icon, label, route) in rows)
+            ListTile(
+              dense: true,
+              leading: Icon(icon, size: 20),
+              title: Text(label),
+              trailing: const Icon(Icons.chevron_right_rounded, size: 18),
+              onTap: () => context.go(route),
+            ),
         ],
       ),
     );

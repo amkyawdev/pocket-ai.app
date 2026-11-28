@@ -19,9 +19,9 @@ class CloudflareAuthRepository implements AuthRepository {
     required String baseUrl,
     required TokenStore tokenStore,
     ApiClient? api,
-  })  : _base = baseUrl.replaceAll(RegExp(r'/+$'), ''),
-        _tokens = tokenStore,
-        _api = api ?? ApiClient();
+  }) : _base = baseUrl.replaceAll(RegExp(r'/+$'), ''),
+       _tokens = tokenStore,
+       _api = api ?? ApiClient();
 
   final String _base;
   final TokenStore _tokens;
@@ -60,7 +60,8 @@ class CloudflareAuthRepository implements AuthRepository {
   }
 
   void _toException(Map<String, dynamic> body, int status) {
-    final message = _statusError(body, status) ??
+    final message =
+        _statusError(body, status) ??
         (body['error']?.toString() ?? 'Auth service error (HTTP $status).');
     throw ValidationException(message);
   }
@@ -70,8 +71,10 @@ class CloudflareAuthRepository implements AuthRepository {
     final token = await _tokens.read();
     if (token == null) return null;
     try {
-      final res = await _api.get('$_base/api/me',
-          headers: {'Authorization': 'Bearer $token'});
+      final res = await _api.get(
+        '$_base/api/me',
+        headers: {'Authorization': 'Bearer $token'},
+      );
       if (res.statusCode == 200) {
         final body = _decodeBody(res);
         return _userFrom(body['user'] as Map<String, dynamic>? ?? {});
@@ -92,13 +95,15 @@ class CloudflareAuthRepository implements AuthRepository {
     required String password,
     String? displayName,
   }) async {
-    final res = await _api.post('$_base/api/register',
-        headers: _jsonHeaders,
-        body: {
-          'email': email.trim(),
-          'password': password,
-          'displayName': displayName?.trim(),
-        });
+    final res = await _api.post(
+      '$_base/api/register',
+      headers: _jsonHeaders,
+      body: {
+        'email': email.trim(),
+        'password': password,
+        'displayName': displayName?.trim(),
+      },
+    );
     final body = _decodeBody(res);
     if (res.statusCode == 201) {
       throw ValidationException(
@@ -110,16 +115,20 @@ class CloudflareAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<PsUser> login({required String email, required String password}) async {
-    final res = await _api.post('$_base/api/login', headers: _jsonHeaders,
-        body: {
-      'email': email.trim(),
-      'password': password,
-    });
+  Future<PsUser> login({
+    required String email,
+    required String password,
+  }) async {
+    final res = await _api.post(
+      '$_base/api/login',
+      headers: _jsonHeaders,
+      body: {'email': email.trim(), 'password': password},
+    );
     final body = _decodeBody(res);
     if (res.statusCode == 200) {
       final token = body['token'] as String?;
-      if (token == null) throw ValidationException('Auth service returned no session.');
+      if (token == null)
+        throw ValidationException('Auth service returned no session.');
       await _tokens.write(token);
       return _userFrom(body['user'] as Map<String, dynamic>? ?? {});
     }
@@ -132,8 +141,10 @@ class CloudflareAuthRepository implements AuthRepository {
     final token = await _tokens.read();
     if (token != null) {
       try {
-        await _api.post('$_base/api/logout',
-            headers: {'Authorization': 'Bearer $token'});
+        await _api.post(
+          '$_base/api/logout',
+          headers: {'Authorization': 'Bearer $token'},
+        );
       } on AppException {
         // Server session may already be gone; clear locally regardless.
       }
@@ -143,8 +154,11 @@ class CloudflareAuthRepository implements AuthRepository {
 
   @override
   Future<void> sendPasswordReset({required String email}) async {
-    final res = await _api.post('$_base/api/request-reset', headers: _jsonHeaders,
-        body: {'email': email.trim()});
+    final res = await _api.post(
+      '$_base/api/request-reset',
+      headers: _jsonHeaders,
+      body: {'email': email.trim()},
+    );
     if (res.statusCode != 200) _toException(_decodeBody(res), res.statusCode);
   }
 
@@ -155,8 +169,10 @@ class CloudflareAuthRepository implements AuthRepository {
   Future<void> deleteAccount(PsUser user) async {
     final token = await _tokens.read();
     if (token != null) {
-      final res = await _api.delete('$_base/api/account',
-          headers: {'Authorization': 'Bearer $token'});
+      final res = await _api.delete(
+        '$_base/api/account',
+        headers: {'Authorization': 'Bearer $token'},
+      );
       if (res.statusCode != 200) _toException(_decodeBody(res), res.statusCode);
     }
     await _tokens.clear();

@@ -21,6 +21,9 @@ class MovieRecapProject {
     this.subtitleLanguage = 'en',
     this.effects = const [],
     this.outputPath,
+    this.trimStartMs = 0,
+    this.trimEndMs = 0,
+    this.speed = 1.0,
     this.jobs = const [],
   });
 
@@ -38,6 +41,9 @@ class MovieRecapProject {
   final String subtitleLanguage;
   final List<String> effects;
   final String? outputPath;
+  final int trimStartMs;
+  final int trimEndMs;
+  final double speed;
   final List<PersistedJob> jobs;
 
   MovieRecapProject copyWith({
@@ -56,6 +62,9 @@ class MovieRecapProject {
     String? subtitleLanguage,
     List<String>? effects,
     String? outputPath,
+    int? trimStartMs,
+    int? trimEndMs,
+    double? speed,
     List<PersistedJob>? jobs,
   }) => MovieRecapProject(
     id: id,
@@ -115,6 +124,9 @@ class MovieRecapProject {
             .map((e) => e.toString())
             .toList(),
         outputPath: json['outputPath'] as String?,
+        trimStartMs: json['trimStartMs'] as int? ?? 0,
+        trimEndMs: json['trimEndMs'] as int? ?? 0,
+        speed: (json['speed'] as num?)?.toDouble() ?? 1.0,
         jobs: (json['jobs'] as List<dynamic>? ?? [])
             .whereType<Map<String, dynamic>>()
             .map(PersistedJob.fromJson)

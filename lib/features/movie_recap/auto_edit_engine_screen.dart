@@ -82,16 +82,6 @@ class AutoEditEngineScreen extends ConsumerWidget {
                           : () => controller.runPipeline(),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: PsButton.secondary(
-                      label: 'Demo run',
-                      icon: Icons.science_outlined,
-                      onPressed: running
-                          ? null
-                          : () => controller.runPipeline(demo: true),
-                    ),
-                  ),
                 ],
               ),
               if (running) ...[

@@ -27,7 +27,7 @@ class GenerateRecapScreen extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         if (state.script != null && !state.generating)
-          _ScriptResult(script: state.script!, demo: state.lastDemo)
+          _ScriptResult(script: state.script!)
         else ...[
           const SizedBox(height: 6),
           if (state.generating)
@@ -56,20 +56,6 @@ class GenerateRecapScreen extends ConsumerWidget {
                           ? 'Untitled recap'
                           : state.title.trim(),
                       language: state.language,
-                    ),
-            ),
-            const SizedBox(height: 10),
-            PsButton.secondary(
-              label: 'Demo generate (no API)',
-              icon: Icons.science_outlined,
-              onPressed: state.source == null
-                  ? null
-                  : () => controller.generate(
-                      title: state.title.trim().isEmpty
-                          ? 'Untitled recap'
-                          : state.title.trim(),
-                      language: state.language,
-                      demo: true,
                     ),
             ),
             const SizedBox(height: 14),
@@ -469,9 +455,8 @@ class _GeneratingView extends ConsumerWidget {
 }
 
 class _ScriptResult extends ConsumerWidget {
-  const _ScriptResult({required this.script, required this.demo});
+  const _ScriptResult({required this.script});
   final RecapScript script;
-  final bool demo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -481,10 +466,7 @@ class _ScriptResult extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 4),
-        if (demo)
-          const DemoBanner(
-            text: 'This is a demo script — no model was called.',
-          ),
+
         const SizedBox(height: 14),
         Text(
           'Recap script',

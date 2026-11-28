@@ -39,6 +39,8 @@ abstract class RenderService {
     String? inputVideoPath,
     int durationMs = 0,
     List<String> effects = const [],
+    int trimStartMs = 0,
+    int trimEndMs = 0,
   });
 }
 
