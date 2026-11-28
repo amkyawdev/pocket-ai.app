@@ -44,6 +44,21 @@ class FfmpegRenderService implements RenderService {
         return;
       }
       if (cancelled) return;
+      if (preset.speed < 0.5 || preset.speed > 2.0) {
+        throw ArgumentError('Playback speed must be between 0.5x and 2.0x.');
+      }
+      if (trimStartMs < 0 ||
+          (trimEndMs != 0 && trimEndMs <= trimStartMs) ||
+          (trimStartMs > 0 && trimEndMs == 0)) {
+        throw ArgumentError('Invalid trim range. Select a valid start and end.');
+      }
+      final size = preset.dimensions;
+      final unsupported = effects.where(
+        (effect) => _effectFilter(effect, size.width, size.height, preset.fps) == null,
+      ).toList();
+      if (unsupported.isNotEmpty) {
+        throw ArgumentError('Unsupported export effects: ${unsupported.join(', ')}. Remove them before rendering.');
+      }
       final outDir = await locations.renderOutput();
       if (cancelled) return;
       final outPath =
@@ -70,7 +85,9 @@ class FfmpegRenderService implements RenderService {
         (session) async {
           final rc = await session.getReturnCode();
           if (cancelled) return;
-          if (ReturnCode.isSuccess(rc)) {
+          if (ReturnCode.isSuccess(rc) &&
+              await File(outPath).exists() &&
+              await File(outPath).length() > 0) {
             _emit(
               controller,
               RenderEvent(
@@ -81,7 +98,9 @@ class FfmpegRenderService implements RenderService {
               ),
             );
           } else {
-            final output = await session.getOutput() ?? 'return code $rc';
+            final output = ReturnCode.isSuccess(rc)
+                ? 'FFmpeg reported success, but no non-empty output file was found.'
+                : await session.getOutput() ?? 'return code $rc';
             _emit(
               controller,
               RenderEvent(
@@ -98,8 +117,12 @@ class FfmpegRenderService implements RenderService {
         (Statistics stats) {
           if (cancelled) return;
           final t = stats.getTime();
-          if (durationMs > 0) {
-            final p = (t / durationMs).clamp(0.0, 0.98);
+          final sourceDuration = trimEndMs > trimStartMs
+              ? trimEndMs - trimStartMs
+              : durationMs;
+          final expectedMs = sourceDuration / preset.speed;
+          if (expectedMs > 0) {
+            final p = (t / expectedMs).clamp(0.0, 0.98);
             _emit(
               controller,
               RenderEvent(
@@ -186,8 +209,7 @@ class FfmpegRenderService implements RenderService {
   }
 
   /// Maps effect ids to real FFmpeg filters (zoompan/shake/flash/etc.).
-  /// Text/typography/subtitle effects need the text/subtitle layer and are
-  /// applied through the subtitle pipeline, so they return null here.
+  /// Unsupported effects return null and cause an explicit export error.
   String? _effectFilter(String id, int w, int h, int fps) => switch (id) {
     'zoom_in' => "zoompan=z='min(zoom+0.0015,1.5)':d=1:s=${w}x${h}:fps=$fps",
     'slow_zoom' => "zoompan=z='min(zoom+0.0006,1.3)':d=1:s=${w}x${h}:fps=$fps",
