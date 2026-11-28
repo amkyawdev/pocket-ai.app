@@ -5,20 +5,25 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
+import '../../shared/design/ps_design.dart';
 import '../../shared/models/recap_script.dart';
 import '../../shared/widgets/demo_banner.dart';
-import '../../shared/widgets/glow_card.dart';
+import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_button.dart';
 import '../../shared/widgets/state_views.dart';
+import '../../core/utils/time_format.dart';
+import 'movie_recap_controller.dart';
 
+/// Recap Script Editor (sample design): Script / Timeline tabs, AI Rewrite,
+/// word count and Scene Mapping.
 class MovieScriptScreen extends ConsumerStatefulWidget {
   const MovieScriptScreen({super.key});
-
   @override
   ConsumerState<MovieScriptScreen> createState() => _MovieScriptScreenState();
 }
 
 class _MovieScriptScreenState extends ConsumerState<MovieScriptScreen> {
+  int _tab = 0;
   final _transcript = TextEditingController();
   bool _busy = false;
 
@@ -68,181 +73,207 @@ class _MovieScriptScreenState extends ConsumerState<MovieScriptScreen> {
     }
 
     final script = project.script;
+    final narration =
+        script?.scenes
+            .map((s) => s.narration)
+            .where((s) => s.isNotEmpty)
+            .join(' ') ??
+        '';
+    final words = narration.isEmpty
+        ? 0
+        : narration.split(RegExp(r'\s+')).length;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Recap Script Generator',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Script')),
+              ButtonSegment(value: 1, label: Text('Timeline')),
+            ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
           ),
         ),
-        const SizedBox(height: 6),
-        Text(
-          'Narration for your selected scenes, editable section by section.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-          ),
-        ),
-        const SizedBox(height: 16),
-        GlowCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
             children: [
-              Text(
-                'Source transcript',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _transcript..text = project.transcript ?? '',
-                minLines: 4,
-                maxLines: 7,
-                decoration: const InputDecoration(
-                  labelText: 'Transcript',
-                  alignLabelWithHint: true,
-                  hintText:
-                      'Paste the spoken content. Generation uses the provider '
-                      'you configured (or a labelled demo).',
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: PsButton.primary(
-                      label: _busy ? 'Generating…' : 'Generate (provider)',
-                      icon: Icons.auto_awesome_rounded,
-                      loading: _busy,
-                      onPressed: _busy
-                          ? null
-                          : () async {
-                              await controller.updateTranscript(
-                                _transcript.text,
-                              );
-                              await _generate(context, demo: false);
-                            },
-                    ),
+              if (_tab == 0) ...[
+                PsGlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Recap script',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            '$words / 5000',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.55,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        constraints: const BoxConstraints(minHeight: 120),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          color: theme.colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.5),
+                        ),
+                        child: Text(
+                          narration.isEmpty
+                              ? 'No script yet — generate one below.'
+                              : narration,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            height: 1.5,
+                            fontStyle: narration.isEmpty
+                                ? FontStyle.italic
+                                : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _generate(context, demo: false),
+                              icon: const Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 18,
+                              ),
+                              label: const Text('AI Rewrite'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _generate(context, demo: true),
+                              icon: const Icon(
+                                Icons.science_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Demo'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: PsButton.secondary(
-                      label: 'Demo',
-                      icon: Icons.science_outlined,
-                      onPressed: _busy
-                          ? null
-                          : () async {
-                              await controller.updateTranscript(
-                                _transcript.text,
-                              );
-                              await _generate(context, demo: true);
-                            },
-                    ),
+                ),
+                const SizedBox(height: 14),
+                PsSectionHeader(title: 'Source transcript'),
+                TextField(
+                  controller: _transcript..text = project.transcript ?? '',
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: const InputDecoration(
+                    labelText: 'Transcript',
+                    alignLabelWithHint: true,
+                    hintText: 'Paste spoken content for provider generation.',
                   ),
-                ],
-              ),
-              if (project.transcript == null) ...[
+                ),
                 const SizedBox(height: 10),
-                const DemoBanner(
-                  text:
-                      'No transcript saved yet. Real provider generation '
-                      'needs a transcript; the demo generator produces a '
-                      'labelled sample either way.',
+                PsButton.primary(
+                  label: _busy ? 'Generating…' : 'Generate script',
+                  icon: Icons.auto_awesome_rounded,
+                  loading: _busy,
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          await controller.updateTranscript(_transcript.text);
+                          await _generate(context, demo: false);
+                        },
                 ),
+                const SizedBox(height: 10),
+                if (script?.modelId == 'demo')
+                  const DemoBanner(
+                    text: 'This script is a demo — no model was called.',
+                  ),
+              ] else ...[
+                PsSectionHeader(
+                  title: 'Scene Mapping',
+                  trailing: Text(
+                    script == null ? '' : '${script.scenes.length} scenes',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: 0.55,
+                      ),
+                    ),
+                  ),
+                ),
+                if (script == null)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Text('Generate a script to see the scene mapping.'),
+                  )
+                else
+                  for (final scene in script.scenes)
+                    _SceneRow(
+                      scene: scene,
+                      onEdit: () => _editScene(
+                        context,
+                        controller,
+                        project.id,
+                        script,
+                        scene,
+                      ),
+                    ),
               ],
             ],
           ),
         ),
-        const SizedBox(height: 18),
-        Text(
-          'Script',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800,
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: PsButton.primary(
+              label: 'Continue to Subtitles',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: () => context.go(GoRoutes.movieSubtitles),
+            ),
           ),
         ),
-        const SizedBox(height: 6),
-        if (script == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Text('No script yet — generate one above.'),
-          )
-        else ...[
-          if (script.modelId == 'demo')
-            const Padding(
-              padding: EdgeInsets.only(bottom: 10),
-              child: DemoBanner(
-                text: 'This script is a demo — no model was called.',
-              ),
-            ),
-          Text(
-            '${script.scenes.length} scenes • ${script.language} • '
-            '${script.modelId ?? 'no model'}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-          const SizedBox(height: 10),
-          for (final scene in script.scenes)
-            _ScriptSceneTile(
-              title: scene.title,
-              narration: scene.narration,
-              subtitle: scene.subtitle,
-              onEdit: () => _editScene(
-                context,
-                script.scenes[script.scenes.indexOf(scene)],
-                (i, n, s) async {
-                  final scenes = [...script.scenes];
-                  scenes[i] = scenes[i].copyWith(narration: n, subtitle: s);
-                  final next = script.copyWith(scenes: scenes);
-                  // Round-trip through project persistence.
-                  await controller.saveProject(project.copyWith(script: next));
-                },
-              ),
-            ),
-        ],
       ],
     );
   }
 
   Future<void> _editScene(
     BuildContext context,
+    MovieRecapController controller,
+    String projectId,
+    RecapScript script,
     RecapScene scene,
-    Future<void> Function(int i, String narration, String subtitle) save,
   ) async {
     final nar = TextEditingController(text: scene.narration);
-    final sub = TextEditingController(text: scene.subtitle);
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Edit scene ${scene.index}'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nar,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Narration'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: sub,
-                minLines: 2,
-                maxLines: 3,
-                decoration: const InputDecoration(labelText: 'Subtitle'),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '${_time(scene.startMs)} → ${_time(scene.startMs + scene.durationMs)}',
-                style: TextStyle(color: Colors.black54, fontSize: 12),
-              ),
-            ],
-          ),
+        title: Text('Scene ${scene.index}'),
+        content: TextField(
+          controller: nar,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: 'Narration'),
         ),
         actions: [
           TextButton(
@@ -257,76 +288,76 @@ class _MovieScriptScreenState extends ConsumerState<MovieScriptScreen> {
       ),
     );
     if (saved == true) {
-      final idx = scene.index - 1;
-      await save(idx, nar.text.trim(), sub.text.trim());
+      final scenes = [...script.scenes];
+      scenes[scene.index - 1] = scenes[scene.index - 1].copyWith(
+        narration: nar.text.trim(),
+      );
+      final state = ref.read(movieRecapControllerProvider);
+      final project = state.current;
+      if (project != null) {
+        await controller.saveProject(
+          project.copyWith(script: script.copyWith(scenes: scenes)),
+        );
+      }
     }
     nar.dispose();
-    sub.dispose();
-  }
-
-  static String _time(int ms) {
-    final s = (ms / 1000).round();
-    final m = s ~/ 60;
-    final ss = s % 60;
-    return '${m.toString().padLeft(2, '0')}:${ss.toString().padLeft(2, '0')}';
   }
 }
 
-class _ScriptSceneTile extends StatelessWidget {
-  const _ScriptSceneTile({
-    required this.title,
-    required this.narration,
-    required this.subtitle,
-    required this.onEdit,
-  });
-
-  final String title;
-  final String narration;
-  final String subtitle;
+class _SceneRow extends StatelessWidget {
+  const _SceneRow({required this.scene, required this.onEdit});
+  final RecapScene scene;
   final VoidCallback onEdit;
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: GlowCard(
-        padding: const EdgeInsets.all(12),
+      child: PsGlassCard(
         onTap: onEdit,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.all(10),
+        child: Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.bodyMedium?.copyWith(
+            PlaceholderThumbnail(
+              width: 64,
+              height: 46,
+              seed: scene.index,
+              label: '',
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    scene.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                ),
-                const Icon(Icons.edit_outlined, size: 16),
-              ],
+                  Text(
+                    '${TimeFormat.timecode(scene.startMs)} — '
+                    '${TimeFormat.timecode(scene.startMs + scene.durationMs)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: AppColors.electricBlueBright,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                  if (scene.narration.isNotEmpty)
+                    Text(
+                      scene.narration,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                ],
+              ),
             ),
-            if (narration.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                narration,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ],
-            if (subtitle.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.aqua,
-                ),
-              ),
-            ],
+            const Icon(Icons.edit_outlined, size: 16),
           ],
         ),
       ),

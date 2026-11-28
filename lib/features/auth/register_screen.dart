@@ -8,6 +8,7 @@ import '../../core/utils/validators.dart';
 import '../../shared/widgets/demo_banner.dart';
 import '../../shared/widgets/ps_button.dart';
 import 'auth_background.dart';
+import 'auth_switch_tabs.dart';
 
 /// Email/password registration with confirm-password. No phone registration.
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -86,6 +87,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                AuthSwitchTabs(selectedIndex: 0),
+                const SizedBox(height: 16),
                 Text(
                   'Create your account',
                   style: theme.textTheme.headlineMedium?.copyWith(

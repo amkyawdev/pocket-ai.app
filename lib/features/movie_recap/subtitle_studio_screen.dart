@@ -4,26 +4,35 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/router.dart';
-import '../../shared/widgets/compact_action_button.dart';
+import '../../app/theme/colors.dart';
+import '../../shared/design/ps_design.dart';
 import '../../shared/widgets/demo_banner.dart';
-import '../../shared/widgets/glow_card.dart';
+import '../../shared/widgets/ps_button.dart';
 import '../../shared/widgets/state_views.dart';
 
-/// Subtitle Studio (F) — works on top of the generated recap script and the
-/// shared SRT engine used by the Subtitles feature.
+/// Subtitle Studio (sample design): SRT Upload / AI Translate / Editor tabs,
+/// language selection, animated subtitle presets and Apply.
 class SubtitleStudioScreen extends ConsumerStatefulWidget {
   const SubtitleStudioScreen({super.key});
-
   @override
   ConsumerState<SubtitleStudioScreen> createState() =>
       _SubtitleStudioScreenState();
 }
 
 class _SubtitleStudioScreenState extends ConsumerState<SubtitleStudioScreen> {
+  int _tab = 0;
+  String _from = 'en';
+  String _to = 'my';
   String _style = 'bordered';
-  double _size = 4.0;
-  String _position = 'bottom';
-  String _font = 'Sans';
+
+  static const _langs = {
+    'en': 'English',
+    'my': 'Myanmar',
+    'es': 'Spanish',
+    'fr': 'French',
+    'id': 'Indonesian',
+    'th': 'Thai',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -37,188 +46,272 @@ class _SubtitleStudioScreenState extends ConsumerState<SubtitleStudioScreen> {
         icon: Icons.closed_caption_outlined,
         title: 'No project selected',
         message: 'Open a project to generate and style subtitles.',
-        actionLabel: 'Go to import',
-        onAction: () => context.go(GoRoutes.movieImport),
+        actionLabel: 'Go to recap',
+        onAction: () => context.go(GoRoutes.movieRecap),
       );
     }
 
     final script = project.script;
     final cueCount = script?.scenes.length ?? 0;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          'Subtitle Studio',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 10),
-        const DemoBanner(
-          text:
-              'Subtitle timing/edit/import/export use the tested SRT engine. '
-              'Animated styles render only when a real renderer is wired — the '
-              'style choices below are recorded for the export pipeline.',
-        ),
-        const SizedBox(height: 14),
-        GlowCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Generated subtitles',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                script == null
-                    ? 'No recap script yet — generate one in Recap Script first.'
-                    : '$cueCount cues from the recap script '
-                          '(${project.subtitleLanguage}).',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: CompactActionButton(
-                      icon: Icons.closed_caption_outlined,
-                      label: 'Convert script → cue list',
-                      active: true,
-                      onPressed: script == null
-                          ? null
-                          : () async {
-                              final path = await controller.exportSubtitles();
-                              if (path != null && context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Exported SRT: $path'),
-                                  ),
-                                );
-                              }
-                            },
-                    ),
-                  ),
-                ],
-              ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: 0, label: Text('SRT Upload')),
+              ButtonSegment(value: 1, label: Text('AI Translate')),
+              ButtonSegment(value: 2, label: Text('Editor')),
             ],
+            selected: {_tab},
+            onSelectionChanged: (s) => setState(() => _tab = s.first),
           ),
         ),
-        const SizedBox(height: 14),
-        GlowCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
-              Text(
-                'Animated subtitle style',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final style in const [
-                    'flat',
-                    'bordered',
-                    'background',
-                    'glow',
-                    'pop-in',
-                  ])
-                    ChoiceChip(
-                      label: Text(style),
-                      selected: _style == style,
-                      onSelected: (_) => setState(() => _style = style),
+              if (_tab == 0) ...[
+                InkWell(
+                  onTap: () => controller.exportSubtitles(),
+                  borderRadius: BorderRadius.circular(18),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 28,
+                      horizontal: 16,
                     ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Font',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              DropdownButton<String>(
-                value: _font,
-                isExpanded: true,
-                items: const [
-                  DropdownMenuItem(value: 'Sans', child: Text('Sans')),
-                  DropdownMenuItem(value: 'Serif', child: Text('Serif')),
-                  DropdownMenuItem(value: 'Mono', child: Text('Mono')),
-                ],
-                onChanged: (v) => setState(() => _font = v ?? 'Sans'),
-              ),
-              Text(
-                'Size',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Slider(
-                      min: 1,
-                      max: 8,
-                      divisions: 7,
-                      value: _size,
-                      label: '${_size.round()}',
-                      onChanged: (v) => setState(() => _size = v),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      color: AppColors.violet.withValues(alpha: 0.08),
+                      border: Border.all(
+                        color: AppColors.darkActiveBorder.withValues(
+                          alpha: 0.6,
+                        ),
+                        width: 1.4,
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.cloud_upload_outlined,
+                          size: 32,
+                          color: AppColors.violetBright,
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Upload SRT File',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'or Drag & Drop — supports .srt, .vtt',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.55,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  SizedBox(
-                    width: 40,
-                    child: Text(
-                      '${_size.round()}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                ),
+                const SizedBox(height: 10),
+                const DemoBanner(
+                  text:
+                      'Generate SRT from your recap script, or open the '
+                      'Subtitles feature to import an external .srt/.vtt file.',
+                ),
+                const SizedBox(height: 12),
+                PsButton.primary(
+                  label: script == null
+                      ? 'Generate script first'
+                      : 'Convert script → SRT',
+                  icon: Icons.subtitles_outlined,
+                  onPressed: script == null
+                      ? null
+                      : () async {
+                          final path = await controller.exportSubtitles();
+                          if (path != null && context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Exported SRT: $path')),
+                            );
+                          }
+                        },
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => context.go(GoRoutes.subtitles),
+                  icon: const Icon(Icons.file_open_outlined, size: 18),
+                  label: const Text('Open Subtitles feature (import SRT/VTT)'),
+                ),
+              ] else if (_tab == 1) ...[
+                PsGlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Language',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _langDrop(
+                              value: _from,
+                              onChanged: (v) => setState(() => _from = v),
+                            ),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 8),
+                            child: Icon(Icons.arrow_forward_rounded, size: 18),
+                          ),
+                          Expanded(
+                            child: _langDrop(
+                              value: _to,
+                              onChanged: (v) => setState(() => _to = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const DemoBanner(
+                  text:
+                      'AI translation runs through your configured provider (API '
+                      'Keys & Recap Model). Open the Subtitles feature to translate '
+                      '— nothing is faked here.',
+                ),
+                const SizedBox(height: 12),
+                PsButton.primary(
+                  label: 'AI Translate ($cueCount cues)',
+                  icon: Icons.translate_rounded,
+                  onPressed: () => context.go(GoRoutes.subtitles),
+                ),
+              ] else ...[
+                PsSectionHeader(
+                  title: 'Animated subtitles',
+                  trailing: Text(
+                    '$cueCount cues',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurface.withValues(
+                        alpha: 0.55,
                       ),
                     ),
                   ),
-                ],
-              ),
-              Text(
-                'Position',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w700,
                 ),
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final pos in const ['bottom', 'top', 'center'])
-                    ChoiceChip(
-                      label: Text(pos),
-                      selected: _position == pos,
-                      onSelected: (_) => setState(() => _position = pos),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final style in const [
+                      'flat',
+                      'bordered',
+                      'background',
+                      'glow',
+                      'pop-in',
+                    ])
+                      ChoiceChip(
+                        label: Text(style),
+                        selected: _style == style,
+                        onSelected: (_) => setState(() => _style = style),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                if (script == null)
+                  const Text('No cues yet — generate a script first.')
+                else
+                  for (var i = 0; i < script.scenes.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: PsGlassCard(
+                        padding: const EdgeInsets.all(10),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(7),
+                                color: AppColors.violet.withValues(alpha: 0.16),
+                              ),
+                              child: Text(
+                                '${i + 1}',
+                                style: const TextStyle(
+                                  color: AppColors.violetBright,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                script.scenes[i].subtitle.isNotEmpty
+                                    ? script.scenes[i].subtitle
+                                    : script.scenes[i].narration,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                ],
-              ),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        GlowCard(
-          padding: const EdgeInsets.all(14),
-          child: Text(
-            'Timing edits (shift/drag cues) and SRT/VTT import/export live in '
-            'the Subtitles feature. The style choices here are persisted with '
-            'the project once export rendering is wired.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+        if (_tab == 2)
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: PsButton.primary(
+                label: 'Apply',
+                icon: Icons.check_rounded,
+                onPressed: () async {
+                  final path = await controller.exportSubtitles();
+                  if (path != null && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Applied — SRT at $path')),
+                    );
+                  }
+                },
+              ),
             ),
           ),
-        ),
       ],
+    );
+  }
+
+  Widget _langDrop({
+    required String value,
+    required ValueChanged<String> onChanged,
+  }) {
+    return DropdownButtonHideUnderline(
+      child: DropdownButton<String>(
+        value: value,
+        isExpanded: true,
+        items: [
+          for (final e in _langs.entries)
+            DropdownMenuItem(value: e.key, child: Text(e.value)),
+        ],
+        onChanged: (v) => v != null ? onChanged(v) : null,
+      ),
     );
   }
 }

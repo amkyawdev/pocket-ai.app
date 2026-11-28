@@ -113,7 +113,17 @@ class DashboardScreen extends ConsumerWidget {
           ];
         }
         return [
-          for (final project in list) _ProjectCard(project: project),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.05,
+            children: [
+              for (final project in list) _ProjectGridTile(project: project),
+            ],
+          ),
           const SizedBox(height: 6),
         ];
       },
@@ -224,74 +234,53 @@ class _QuickToolTile extends StatelessWidget {
   }
 }
 
-class _ProjectCard extends StatelessWidget {
-  const _ProjectCard({required this.project});
+class _ProjectGridTile extends StatelessWidget {
+  const _ProjectGridTile({required this.project});
 
   final Project project;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final seed = project.id.hashCode.abs();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: GlowCard(
-        padding: const EdgeInsets.all(12),
-        onTap: () => context.go(GoRoutes.editor),
-        child: Row(
-          children: [
-            PlaceholderThumbnail(width: 76, height: 56, seed: seed, label: ''),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    project.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      PsStatusBadge(status: project.status),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${_sourceLabel(project)} • '
-                          '${TimeFormat.relative(project.updatedAt)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.55,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+    return GlowCard(
+      padding: const EdgeInsets.all(10),
+      onTap: () => context.go(GoRoutes.editor),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: PlaceholderThumbnail(
+              seed: project.id.hashCode.abs(),
+              label: '',
             ),
-            const Icon(Icons.chevron_right_rounded, size: 20),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            project.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              PsStatusBadge(status: project.status),
+              const Spacer(),
+              Text(
+                TimeFormat.relative(project.updatedAt),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 10,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
-
-  String _sourceLabel(Project p) => switch (p.sourceType) {
-    'youtube' => 'YouTube',
-    'tiktok' => 'TikTok',
-    'video' => 'Video',
-    'image' => 'Image',
-    'transcript' => 'Transcript',
-    _ => 'Local',
-  };
 }
 
 class _DemoPill extends StatelessWidget {

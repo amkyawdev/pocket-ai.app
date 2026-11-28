@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../core/utils/validators.dart';
 import '../../shared/widgets/ps_button.dart';
 import 'auth_background.dart';
+import 'auth_switch_tabs.dart';
 
 /// Email/password sign-in. There is no phone/SMS flow in Pocket Studio.
 class LoginScreen extends ConsumerStatefulWidget {
@@ -79,6 +80,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                AuthSwitchTabs(selectedIndex: 1),
+                const SizedBox(height: 16),
                 Text(
                   'Welcome back',
                   style: theme.textTheme.headlineMedium?.copyWith(
