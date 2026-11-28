@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/errors/app_exception.dart';
+import '../core/security/secret_vault.dart';
+import '../core/storage/file_locations.dart';
+import '../core/storage/json_file_store.dart';
+import '../core/storage/settings_store.dart';
+import '../data/api_keys/api_key_repository.dart';
+import '../data/auth/auth_repository.dart';
+import '../data/projects/project_repository.dart';
+import '../data/subtitles/subtitle_repository.dart';
+import '../features/api_keys/api_keys_controller.dart';
+import '../features/recap/recap_controller.dart';
+import '../features/render/render_controller.dart';
+import '../features/subtitles/subtitles_controller.dart';
+import '../services/editing/timeline_controller.dart';
+import '../services/recap/recap_service.dart';
+import '../services/render/demo_render_service.dart';
+import '../services/render/render_service.dart' hide RenderController;
+import '../services/subtitles/translation_service.dart';
+import '../shared/models/project.dart';
+import '../shared/models/user.dart';
+
+/// Overridden in `main()` with the real [SharedPreferences] instance.
+final prefsProvider = Provider<SharedPreferences>(
+  (ref) => throw UnimplementedError('prefsProvider not overridden'),
+);
+
+final vaultProvider = Provider<SecretVault>((ref) => SecretVault());
+
+final locationsProvider = Provider<FileLocations>((ref) => FileLocations());
+
+final settingsStoreProvider = Provider<SettingsStore>(
+  (ref) => SettingsStore(ref.watch(prefsProvider)),
+);
+
+final jsonStoreProvider = Provider<JsonFileStore>(
+  (ref) => JsonFileStore(() => ref.read(locationsProvider).documents()),
+);
+
+// ---- Repositories & services ---------------------------------------------
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => LocalDemoAuthRepository(ref.watch(vaultProvider)),
+);
+
+final projectRepositoryProvider = Provider<ProjectRepository>(
+  (ref) => ProjectRepository(ref.watch(jsonStoreProvider)),
+);
+
+final apiKeyRepositoryProvider = Provider<ApiKeyRepository>(
+  (ref) =>
+      ApiKeyRepository(ref.watch(vaultProvider), ref.watch(jsonStoreProvider)),
+);
+
+final subtitleRepositoryProvider = Provider<SubtitleRepository>(
+  (ref) => SubtitleRepository(ref.watch(locationsProvider)),
+);
+
+final renderServiceProvider = Provider<RenderService>(
+  (ref) => DemoRenderService(),
+);
+
+final recapServiceProvider = Provider<RecapService>(
+  (ref) => RecapService(
+    apiKeys: ref.watch(apiKeyRepositoryProvider),
+    settings: ref.watch(settingsStoreProvider),
+  ),
+);
+
+final translationServiceProvider = Provider<SubtitleTranslationService>(
+  (ref) =>
+      SubtitleTranslationService(apiKeys: ref.watch(apiKeyRepositoryProvider)),
+);
+
+/// Recent recap projects (list state is surfaced via AsyncValue).
+final projectsProvider = FutureProvider<List<Project>>((ref) async {
+  return ref.read(projectRepositoryProvider).list();
+});
+
+/// Generate Recap flow controller (auto-disposed when the screen closes).
+final recapControllerProvider =
+    StateNotifierProvider.autoDispose<RecapController, RecapState>(
+      (ref) => RecapController(
+        recapService: ref.watch(recapServiceProvider),
+        projects: ref.watch(projectRepositoryProvider),
+        locations: ref.watch(locationsProvider),
+        store: ref.watch(jsonStoreProvider),
+      ),
+    );
+
+/// Subtitles flow controller.
+final subtitlesControllerProvider =
+    StateNotifierProvider.autoDispose<SubtitlesController, SubtitlesState>(
+      (ref) => SubtitlesController(
+        repository: ref.watch(subtitleRepositoryProvider),
+        translation: ref.watch(translationServiceProvider),
+      ),
+    );
+
+/// Render/export controller.
+final renderControllerProvider =
+    StateNotifierProvider.autoDispose<RenderController, RenderState>(
+      (ref) => RenderController(
+        renderService: ref.watch(renderServiceProvider),
+        locations: ref.watch(locationsProvider),
+      ),
+    );
+
+/// API keys & recap model controller.
+final apiKeysControllerProvider =
+    StateNotifierProvider<ApiKeysController, ApiKeysState>(
+      (ref) =>
+          ApiKeysController(repository: ref.watch(apiKeyRepositoryProvider)),
+    );
+
+// ---- Auth state -----------------------------------------------------------
+enum AuthStatus { unknown, unauthenticated, authenticated }
+
+class AuthState {
+  const AuthState({
+    required this.status,
+    this.user,
+    this.error,
+    this.busy = false,
+  });
+
+  final AuthStatus status;
+  final PsUser? user;
+  final String? error;
+  final bool busy;
+
+  bool get isAuthenticated => status == AuthStatus.authenticated;
+
+  AuthState copyWith({
+    AuthStatus? status,
+    PsUser? user,
+    String? error,
+    bool? busy,
+    bool clearError = false,
+  }) => AuthState(
+    status: status ?? this.status,
+    user: user ?? this.user,
+    error: clearError ? null : (error ?? this.error),
+    busy: busy ?? this.busy,
+  );
+}
+
+class AuthController extends StateNotifier<AuthState> {
+  AuthController(this._auth)
+    : super(const AuthState(status: AuthStatus.unknown)) {
+    _restore();
+  }
+
+  final AuthRepository _auth;
+
+  Future<void> _restore() async {
+    try {
+      final user = await _auth.currentUser();
+      state = user == null
+          ? const AuthState(status: AuthStatus.unauthenticated)
+          : AuthState(status: AuthStatus.authenticated, user: user);
+    } catch (_) {
+      state = const AuthState(status: AuthStatus.unauthenticated);
+    }
+  }
+
+  Future<bool> register({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    state = state.copyWith(busy: true, clearError: true);
+    try {
+      final user = await _auth.register(
+        email: email,
+        password: password,
+        displayName: displayName,
+      );
+      state = AuthState(status: AuthStatus.authenticated, user: user);
+      return true;
+    } catch (e) {
+      state = state.copyWith(busy: false, error: _message(e));
+      return false;
+    }
+  }
+
+  Future<bool> login({required String email, required String password}) async {
+    state = state.copyWith(busy: true, clearError: true);
+    try {
+      final user = await _auth.login(email: email, password: password);
+      state = AuthState(status: AuthStatus.authenticated, user: user);
+      return true;
+    } catch (e) {
+      state = state.copyWith(busy: false, error: _message(e));
+      return false;
+    }
+  }
+
+  Future<void> logout() async {
+    await _auth.logout();
+    state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+
+  /// Marks email verified (demo). Clears the acknowledge flag.
+  Future<void> markEmailVerified() async {
+    final user = state.user;
+    if (user == null) return;
+    final verified = await _auth.markEmailVerified(user);
+    state = state.copyWith(user: verified);
+  }
+
+  Future<bool> sendPasswordReset({required String email}) async {
+    await _auth.sendPasswordReset(email: email);
+    return true;
+  }
+
+  Future<void> deleteAccount() async {
+    final user = state.user;
+    if (user == null) return;
+    await _auth.deleteAccount(user);
+    state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+
+  // Demo mode flag: the LocalDemoAuthRepository marks users as demo.
+  bool get isDemoAccount => state.user?.isDemo ?? false;
+
+  static String _message(Object e) =>
+      e is AppException ? e.message : 'Something went wrong. Please retry.';
+}
+
+final authStateProvider = StateNotifierProvider<AuthController, AuthState>(
+  (ref) => AuthController(ref.watch(authRepositoryProvider)),
+);
+
+// ---- Theme & settings -----------------------------------------------------
+class ThemeModeController extends StateNotifier<ThemeMode> {
+  ThemeModeController(this._settings) : super(_resolve(_settings.themeMode));
+
+  final SettingsStore _settings;
+
+  void set(ThemeMode mode) {
+    state = mode;
+    _settings.setThemeMode(mode.name);
+  }
+
+  static ThemeMode _resolve(String m) => switch (m) {
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
+}
+
+final themeModeProvider = StateNotifierProvider<ThemeModeController, ThemeMode>(
+  (ref) => ThemeModeController(ref.watch(settingsStoreProvider)),
+);
+
+/// Editor session: created when a recap script is opened for manual editing.
+final editorSessionProvider = StateProvider<TimelineController?>((ref) => null);

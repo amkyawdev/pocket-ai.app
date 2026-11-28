@@ -1,0 +1,86 @@
+import 'dart:async';
+import 'dart:io';
+
+import '../../core/storage/file_locations.dart';
+import '../../shared/models/render.dart';
+
+/// Progress event emitted by a [RenderService].
+class RenderEvent {
+  const RenderEvent({
+    required this.progress,
+    required this.status,
+    this.log,
+    this.outputPath,
+    this.error,
+  });
+
+  final double progress; // 0..1
+  final String status; // RenderStatus.*
+  final String? log;
+  final String? outputPath;
+  final String? error;
+
+  static const done = RenderEvent(progress: 1, status: RenderStatus.done);
+}
+
+/// Abstraction over the FFmpeg rendering pipeline.
+///
+/// The default build ships [DemoRenderService] (clearly labelled demo: it
+/// simulates progress and writes a *manifest*, not a real video). Wiring a real
+/// FFmpeg binary is external setup — see `docs/render.md` and the README.
+abstract class RenderService {
+  /// Starts rendering [projectId] with [preset]. Emits progress events until
+  /// the stream completes. Returns a controller so the caller can cancel.
+  RenderController start({
+    required String projectId,
+    required String title,
+    required RenderPreset preset,
+    required FileLocations locations,
+  });
+}
+
+/// Handle returned by [RenderService.start] to observe and cancel a job.
+class RenderController {
+  RenderController(this.events, {this.onCancel});
+
+  final Stream<RenderEvent> events;
+  final Future<void> Function()? onCancel;
+
+  Future<void> cancel() async => onCancel?.call();
+}
+
+/// Decodes a render-manifest written by the demo renderer (used only to show
+/// the dashboard's "output" state honestly).
+class RenderArtifact {
+  RenderArtifact._();
+
+  static const int version = 1;
+
+  static Future<File> writeManifest(
+    FileLocations locations,
+    String projectId,
+    String title,
+    RenderPreset preset,
+  ) async {
+    final dir = await locations.renderOutput();
+    final file = File(
+      '${dir.path}/pocket_studio_demo_${projectId}_manifest.json',
+    );
+    await file.writeAsString(
+      '{\n'
+      '  "artifact": "demo-manifest",\n'
+      '  "version": $version,\n'
+      '  "note": "DEMO OUTPUT — no real video was produced yet. Wire a real '
+      'FFmpeg binary via RenderService to export actual video.",\n'
+      '  "projectId": "$projectId",\n'
+      '  "title": "${_jsonEscape(title)}",\n'
+      '  "preset": ${_jsonEscape(preset.toJson().toString())}\n'
+      '}\n',
+      flush: true,
+    );
+    return file;
+  }
+
+  static String _jsonEscape(String s) =>
+      s.replaceAll('\\', r'\\').replaceAll('"', r'\"');
+}

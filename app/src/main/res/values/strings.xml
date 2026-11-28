@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Pocket AI</string>
-    <string name="app_subtitle">Mobile AI development environment</string>
-    <!-- Public web OAuth client id (from google-services.json oauth_client type 3).
-         Needed as the serverClientId for Google Sign-In. Not a secret. -->
-    <string name="default_web_client_id" translatable="false">852036787291-be2grul32seopg3gqac9l1tv4bbeic0q.apps.googleusercontent.com</string>
-</resources>

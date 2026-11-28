@@ -1,25 +1,44 @@
-# Gradle
-.gradle/
+# Flutter/Dart
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
 build/
-!gradle/wrapper/gradle-wrapper.jar
+.flutter-plugins
+.flutter-plugins-dependencies
 
-# Local configuration
-local.properties
+# Android
+android/.gradle/
+android/local.properties
+android/app/.cxx/
+android/app/debug/
+android/app/profile/
+android/app/release/
+
+# iOS
+ios/Flutter/ephemeral/
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/**/xcuserdata/
+ios/ServiceDefinitions.json
+*.ipa
+*.dSYM.zip
+*.dSYM
 
 # IDE
 .idea/
 *.iml
 .vscode/
+*.swp
 
-# Misc
-.DS_Store
+# Local config & secrets
 *.log
-captures/
-.externalNativeBuild/
-.cxx/
+.DS_Store
 
 # Agent memory (not part of the product)
 .openhands/
 
-# Firebase config is provided via CI secret (GOOGLE_SERVICES_JSON), not committed.
-app/google-services.json
+# User-downloaded Firebase config from the retired Pocket AI app must never be committed.
+google-services*.json

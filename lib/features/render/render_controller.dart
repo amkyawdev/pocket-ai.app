@@ -1,0 +1,164 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/storage/file_locations.dart';
+import '../../services/render/render_service.dart' as svc;
+import '../../services/render/ffmpeg_command_builder.dart';
+import '../../shared/models/project.dart';
+import '../../shared/models/render.dart';
+
+enum RenderPhase { idle, running, done, cancelled, error }
+
+class RenderState {
+  const RenderState({
+    this.preset = const RenderPreset(),
+    this.projects = const [],
+    this.selectedProject,
+    this.phase = RenderPhase.idle,
+    this.progress = 0,
+    this.log = '',
+    this.outputPath,
+    this.error,
+  });
+
+  final RenderPreset preset;
+  final List<Project> projects;
+  final Project? selectedProject;
+  final RenderPhase phase;
+  final double progress;
+  final String log;
+  final String? outputPath;
+  final String? error;
+
+  bool get busy => phase == RenderPhase.running;
+
+  RenderState copyWith({
+    RenderPreset? preset,
+    List<Project>? projects,
+    Project? selectedProject,
+    bool clearSelected = false,
+    RenderPhase? phase,
+    double? progress,
+    String? log,
+    bool clearLog = false,
+    String? outputPath,
+    String? error,
+    bool clearError = false,
+  }) => RenderState(
+    preset: preset ?? this.preset,
+    projects: projects ?? this.projects,
+    selectedProject: clearSelected
+        ? null
+        : (selectedProject ?? this.selectedProject),
+    phase: phase ?? this.phase,
+    progress: progress ?? this.progress,
+    log: clearLog ? '' : (log ?? this.log),
+    outputPath: outputPath ?? this.outputPath,
+    error: clearError ? null : (error ?? this.error),
+  );
+}
+
+class RenderController extends StateNotifier<RenderState> {
+  RenderController({
+    required svc.RenderService renderService,
+    required FileLocations locations,
+  }) : _render = renderService,
+       _locations = locations,
+       super(const RenderState());
+
+  final svc.RenderService _render;
+  final FileLocations _locations;
+  svc.RenderController? _active;
+
+  void setProjects(List<Project> projects) {
+    final valid = projects.any((p) => p.id == state.selectedProject?.id);
+    state = state.copyWith(
+      projects: projects,
+      selectedProject: valid
+          ? state.selectedProject
+          : (projects.isNotEmpty ? projects.first : null),
+    );
+  }
+
+  void selectProject(Project? project) =>
+      state = state.copyWith(selectedProject: project);
+
+  void updatePreset(RenderPreset preset) =>
+      state = state.copyWith(preset: preset);
+
+  Future<void> start() async {
+    final project = state.selectedProject;
+    if (project == null) {
+      state = state.copyWith(error: 'Select a project to export.');
+      return;
+    }
+    if (state.busy) return;
+
+    state = state.copyWith(
+      phase: RenderPhase.running,
+      progress: 0,
+      clearLog: true,
+      clearError: true,
+      outputPath: null,
+    );
+
+    final controller = _render.start(
+      projectId: project.id,
+      title: project.title,
+      preset: state.preset,
+      locations: _locations,
+    );
+    _active = controller;
+
+    await for (final event in controller.events) {
+      final nextPhase = _phaseFor(event.status);
+      state = state.copyWith(
+        progress: event.progress.clamp(0, 1),
+        log: (state.log + '\n${event.log ?? ''}').trim(),
+        phase: nextPhase,
+        outputPath: event.outputPath ?? state.outputPath,
+        error:
+            event.error ??
+            (event.status == RenderStatus.error ? 'Render failed.' : null),
+      );
+      if (event.status != RenderStatus.running &&
+          event.status != RenderStatus.done) {
+        break;
+      }
+    }
+  }
+
+  RenderPhase _phaseFor(String status) => switch (status) {
+    RenderStatus.done => RenderPhase.done,
+    RenderStatus.error => RenderPhase.error,
+    RenderStatus.cancelled => RenderPhase.cancelled,
+    _ => RenderPhase.running,
+  };
+
+  Future<void> cancel() async {
+    await _active?.cancel();
+    state = state.copyWith(
+      phase: RenderPhase.cancelled,
+      log: (state.log + '\nCancelled by user.').trim(),
+    );
+  }
+
+  Future<void> retry() async {
+    if (state.selectedProject != null) await start();
+  }
+
+  /// Preview of the real FFmpeg command that a wired renderer would run.
+  String get previewCommand {
+    final project = state.selectedProject;
+    if (project == null) return '';
+    try {
+      return FfmpegCommandBuilder.build(
+        preset: state.preset,
+        inputVideos: [project.source ?? 'input.mp4'],
+        outputPath: _locations.publicRenderDirectoryLabel,
+        subtitlePath: null,
+      ).join(' ');
+    } catch (_) {
+      return '';
+    }
+  }
+}

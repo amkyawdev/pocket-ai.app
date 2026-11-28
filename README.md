@@ -1,153 +1,89 @@
-# Pocket AI (pocket-ai.app)
+# Pocket Studio (pocket-ai.app)
 
-**Pocket AI** is a native Android mobile AI development environment and control panel:
-a single place to manage AI providers, CLI skills, SDKs/runtimes, and MCP servers.
-It is not merely a multi-provider chat client.
+**Pocket Studio** is a premium, mobile-first AI video recap editing studio built
+with **Flutter**. It turns footage into cinematic recaps: generate recap
+scripts from transcripts, edit in a multi-track studio, manage subtitles, and
+export 9:16 / 16:9 / 1:1 / 4:5 videos.
 
-> Status: **foundation build (v0.1.0)**. See [Feature status](#feature-status) for
-> exactly what is implemented, stubbed, and planned. Nothing is presented as
-> working that is not implemented and tested.
+> Status: **foundation build (v0.1.0)**. Nothing is presented as working that
+> is not implemented and tested. Demo/mock paths are clearly labelled and never
+> masquerade as real remote processing.
 
 ---
 
 ## Highlights
 
-- **Native Android** — Kotlin + Jetpack Compose (Material 3, custom "premium
-  developer tool" theme: near-black `#050505`, dark crimson surfaces, restrained
-  neon-red accents; green reserved for positive runtime status).
-- **MVVM + Clean Architecture** — `ui` / `domain` / `data` separation.
-- **Room (SQLite)** for local structured data.
-- **Android Keystore-backed secure vault** (AES-256/GCM) for credentials; a
-  `SecretRedactor` masks tokens/keys/JWTs in every surfaced message.
-- **Ktor (OkHttp engine)** for provider and MCP HTTP.
-- Streaming-ready chat with per-message Markdown rendering, copy, and `.md`
-  download; file/folder attachments via the system Storage Access Framework;
-  "thinking" (reasoning) and tool-call frames.
-- Honest runtime states — no fake terminal output, no claimed-but-absent local
-  STDIO execution.
+- **Flutter + Dart**, Android-first, structured for iOS.
+- **Feature-first modular architecture** (`lib/features/*`), Riverpod state,
+  `go_router` navigation.
+- **Material 3** with a custom cinematic identity: dark violet-navy surfaces
+  with electric blue, violet, magenta and pink accents, restrained
+  glassmorphism, soft gradient borders/glows — plus a **full light theme**.
+- **Email/password auth** (register + confirm, login, verification, forgot
+  password, account deletion). No phone/SMS.
+- **Secure secret vault** (Android Keystore / iOS Keychain) for API keys.
+  Keys are never logged or committed.
+- **Provider-specific AI adapters** — Gemini, Claude/Anthropic, MiniMax,
+  OpenAI, Groq — with connection tests and model catalogs. Not all are
+  OpenAI-compatible; each adapter implements its own wire format.
+- **On-device organized storage**: `media/`, `documents/`, `subtitles/`,
+  `scripts/`, `projects/`, `output/` (Android render goal: `Movies/pocketrecap`).
+- **FFmpeg render pipeline** isolated behind `RenderService` with an honest
+  demo renderer (writes a manifest, not a pretend video).
 
 ## Screens
 
-| Screen | Description |
-| --- | --- |
-| Dashboard | Runtime/connection summary, quick-access grid, system overview, recent activity |
-| AI Playground | Provider/model selection, streaming chat, attachments, thinking + tool-call frames, copy/download Markdown |
-| Terminal | Local runtime status + console (execution via a real runtime bridge only) |
-| MCP Manager | Remote HTTP servers (real JSON-RPC `initialize`/`tools/list`), local STDIO as unsupported-until-bridge |
-| CLI Skills | Registry/catalog with honest install/enable/run status |
-| SDK & Runtime Manager | Bundled SDK/runtime versions and status |
-| Security Center | Vault state, redaction, cleartext endpoints, permissions, credential wipe |
-| Settings | Theme, notifications, developer mode, redaction |
-| Admin | Local-device control center: health cards, diagnostics, event log, shortcuts |
-| Documentation | In-app searchable help (bundled, offline) |
-| About | Product identity, real build metadata, architecture, credits |
-| Account | Phone number + SMS code sign-in (Firebase Phone Auth); no email/Google |
-
-## Feature status
-
-Legend: ✅ implemented · 🟡 stub/partial (honest placeholder) · 🔲 planned
-
-| Feature | Status | Notes |
+| Screen | Route | Description |
 | --- | --- | --- |
-| Design system (theme, tokens, components) | ✅ | Strict palette, Roboto + JetBrains Mono |
-| Navigation (bottom nav + routes) | ✅ | Dashboard/Playground/Terminal/MCP/More + nested |
-| Room persistence | ✅ | 8 tables; MCP/skills/SDK seed data labelled sample |
-| Credential vault (Keystore) | ✅ | AES-256/GCM; key in Android Keystore; unit-tested |
-| Secret redaction | ✅ | Bearer / api-key / token / JWT / `sk-…`; unit-tested |
-| Provider catalog | ✅ | OpenAI-compatible set + Gemini compat + Cohere planned |
-| OpenAI-compatible adapter | ✅ | `/chat/completions` + SSE streaming + `/models` test (unit-tested) |
-| Remote MCP (streamable HTTP) | ✅ | `initialize` + `tools/list` (unit-tested; Zapier endpoint verified live) |
-| Provider connection tests | ✅ | Real HTTP; status cached in-session |
-| Cohere adapter | 🔲 | Different API — not claimed operational |
-| Terminal console | ✅ | Real persisted log UI + honest runtime status |
-| Terminal execution (Termux bridge) | 🟡 | Bridge implemented in code; verified only when Termux + permission exist |
-| Local STDIO MCP | 🔲 | Blocked on the process bridge; UI states it clearly |
-| MCP add/edit/delete + token vault | ✅ | Token split from URL, stored in vault |
-| Chat streaming | 🟡 | SSE pipeline implemented & unit-tested; live per-provider verification pending credentials |
-| Attachments (file/folder) | ✅ | SAF; local context; binary not streamed by default |
-| Thinking / reasoning frames | ✅ | `reasoning_content` parsed & rendered |
-| Tool-call frames | 🟡 | Parsed & displayed; execution via bridge not connected |
-| Skills registry | 🟡 | Catalog + honest install/enable state |
-| SDK/runtime list | 🟡 | Versions & status; bookkeeping only |
-| Security Center | ✅ | Vault, redaction, cleartext, permissions |
-| Admin / About / Documentation | ✅ | Functional pages; diagnostics & event log real |
-| Firebase Phone Auth (SMS OTP) | ✅ | Phone-only sign-in; needs Phone provider enabled in Firebase console + real device |
-| Theme preference | 🟡 | Dark is default; System/Light stored but app is dark-branded |
-
-## Architecture
-
-```
-ui/              Jetpack Compose screens + ViewModels
-  ├─ dashboard, playground, terminal, mcp, skills, sdk, security, settings
-  ├─ admin, docs, about (first-class pages)
-  └─ common/     ScreenScaffold, list rows, view-model factory helpers
-domain/          models, repository interfaces, adapters, bridges
-  ├─ provider/   ProviderAdapter, OpenAI-compatible adapter, SSE parser
-  ├─ mcp/        McpJsonRpcClient, LocalMcpBridge, McpUrlSplitter
-  └─ runtime/    RuntimeBridge, TermuxRuntimeBridge
-data/            Room entities/DAO, DataStore, repository impls, DI container
-core/            design system, security (vault/redactor), network, markdown
-```
-
-Dependency injection is a small hand-written `AppContainer` (no framework).
-Room is the only database in use at runtime. **No backend is invented.**
+| Get Started / Register / Login | `/auth/*` | Email auth (no phone) |
+| Dashboard | `/app/dashboard` | Recent projects, New Recap, quick actions, drawer |
+| Generate Recap | `/app/recap` | YouTube/TikTok URL, local upload, transcript; model + language; script |
+| Editing Studio | `/app/editor` | Multi-track timeline, play/seek, trim/split/cut, undo/redo, filters, speed |
+| Subtitles | `/app/subtitles` | SRT/TXT import, cue editing, sync, AI translation, export |
+| Render | `/app/render` | Ratio/resolution/fps/speed presets, FFmpeg command preview |
+| API Keys & Recap Model | `/app/api-keys` | Provider keys, tests, model selection |
+| Settings | `/app/settings` | Theme, language, prompts, skill script, storage layout, privacy |
+| About / Admin / Docs | `/app/about` `/app/admin` `/app/docs` | Info, role-gated admin, in-app docs |
 
 ## Setup & build
 
-Requirements: JDK 17+ (tested with 21), Android SDK (compileSdk 35, minSdk 26,
-build-tools 35), Gradle (wrapper included).
+Prerequisites: Flutter ≥ 3.50 (Dart ≥ 3.14), Android SDK 36, JDK 17+ (or Xcode
+for iOS).
 
 ```bash
-git clone https://github.com/amkyawdev/pocket-ai.app.git
-cd pocket-ai.app
-echo "sdk.dir=$HOME/Android/Sdk" > local.properties
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
-# APK: app/build/outputs/apk/debug/app-debug.apk
+flutter pub get      # install dependencies
+flutter run          # launch on a connected device/emulator
+flutter test         # run the unit test suite
+flutter analyze      # static analysis
+flutter build apk --debug   # Android debug APK
 ```
 
-Open `app/build/outputs/apk/debug/app-debug.apk` on an emulator/device (or
-`./gradlew :app:installDebug`).
+## Test coverage
 
-## CI / secrets
+- `test/auth_validation_test.dart` — email/password/URL/API-key validation,
+  PBKDF2 hashing.
+- `test/srt_parser_test.dart` — SRT parse/serialize, cue editing, sync shifts.
+- `test/provider_config_test.dart` — provider catalog, model lists, config
+  serialization (never exposes key values).
+- `test/render_command_test.dart` — FFmpeg command construction, ratios,
+  subtitle burn-in placement, speed.
+- `test/timeline_editor_test.dart` — clip add/remove/split/trim/move/filter.
 
-GitHub Actions workflows build and test on every push (`.github/workflows/android.yml`).
-`app/google-services.json` is **not committed** — CI regenerates it from the
-`GOOGLE_SERVICES_JSON` secret. Stored secrets on `amkyawdev/pocket-ai.app`:
+## External setup
 
-- Firebase: `GOOGLE_SERVICES_JSON` (full file), `GOOGLE_PROJECT_ID`,
-  `GOOGLE_PROJECT_NUMBER`, `GOOGLE_APP_ID`, `GOOGLE_API_KEY`,
-  `GOOGLE_OAUTH_WEB_CLIENT_ID`, `GOOGLE_STORAGE_BUCKET`
-- Zapier MCP: `ZAPIER_MCP_URL`, `ZAPIER_MCP_TOKEN`, `ZAPIER_MCP_CONNECT_URL`
+| Capability | Current build | To enable for real |
+| --- | --- | --- |
+| Auth | On-device demo (hashed, labelled) | Wire `AuthRepository` to Supabase/Firebase/custom API |
+| Recap generation | Real provider calls when a key exists; labelled demo otherwise | Add keys in API Keys & Recap Model |
+| URL fetching (`youtube`/`tiktok`) | Unavailable (honest prompt) + upload/paste fallback | Backend + transcription service respecting platform ToS |
+| Subtitles translation | Real provider calls when a key exists | Same provider keys |
+| Render/FFmpeg | Demo pipeline (manifest output) | Bundle/procure a real FFmpeg binary and implement `RenderService` (GPL distribution considerations apply to the binary, not this code) |
+| Editor preview | Simulated (placeholder frames) | A video playback/render engine |
 
-Secrets are never baked into the app. Users paste their own tokens in the app's
-MCP Manager, where they are kept in the device credential vault. Because the API
-key was previously in git history, restrict it in Google Cloud Console to the
-package `dev.pocketai.app` + your signing SHA-1.
+## License note
 
-## Limitations
-
-- Terminal execution and local STDIO MCP require the Termux bridge; they are
-  honest placeholders otherwise.
-- Cohere and Anthropic adapters are not implemented yet.
-- Binary file contents are not sent to providers yet (attachments are local
-  context for now).
-- Turso/libSQL remote sync is not implemented; a connection string + token were
-  noted and must be stored as secrets, never hardcoded, when added.
-
-## Roadmap
-
-1. Verify OpenAI-compatible adapters against live services (Groq, Mistral, …).
-2. Termux bridge end-to-end verification and interactive PTY streaming.
-3. Local STDIO MCP over the process bridge.
-4. Cohere adapter and Anthropic adapter.
-5. Multi-modal attachments (vision) for providers that support it.
-6. Tool execution via MCP servers already present (e.g., Zapier).
-7. Voice input ("Whisper-style") — pending clarification of the feature name.
-8. Remote sync via Turso/libSQL using only secret-stored credentials.
-
-## License
-
-See project licensing in-app (About → Credits & licenses). This project links
-Jetpack Compose, Material 3, Room, Lifecycle, Navigation, Ktor, OkHttp,
-kotlinx-serialization, kotlinx-coroutines, and JetBrains Mono (OFL).
+The app itself is original. Reference workflows were studied conceptually
+(FFmpeg idioms, recap pipeline discipline) and re-expressed from scratch; no
+substantial code or text was copied from referenced repositories, which do not
+ship a license and retain all rights. All Dart packages used are permissive
+(BSD-3/MIT).
