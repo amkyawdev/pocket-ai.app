@@ -4,14 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pocket_studio/app/providers.dart';
-import 'package:pocket_studio/app/theme/theme.dart';
-import 'package:pocket_studio/data/auth/auth_repository.dart';
-import 'package:pocket_studio/features/auth/get_started_screen.dart';
-import 'package:pocket_studio/features/auth/login_screen.dart';
-import 'package:pocket_studio/features/auth/register_screen.dart';
-import 'package:pocket_studio/features/dashboard/dashboard_screen.dart';
-import 'package:pocket_studio/features/settings/settings_screen.dart';
-import 'package:pocket_studio/shared/models/user.dart';
+import 'package:pocket_studio/core/designsystem/theme/theme.dart';
+import 'package:pocket_studio/feature/authentication/data/auth_repository.dart';
+import 'package:pocket_studio/feature/onboarding/get_started_screen.dart';
+import 'package:pocket_studio/feature/authentication/login_screen.dart';
+import 'package:pocket_studio/feature/authentication/register_screen.dart';
+import 'package:pocket_studio/feature/home/dashboard_screen.dart';
+import 'package:pocket_studio/feature/settings/settings_screen.dart';
+import 'package:pocket_studio/core/model/user.dart';
 
 /// Auth repo that never touches secure storage / network.
 class _FakeAuth implements AuthRepository {

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:pocket_studio/services/editing/timeline_editor.dart';
-import 'package:pocket_studio/shared/models/timeline.dart';
+import 'package:pocket_studio/domain/timeline/timeline_editor.dart';
+import 'package:pocket_studio/domain/timeline/timeline.dart';
 
 final _clip = TimelineClip(
   id: 'c1',

@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/core/storage/file_locations.dart';
-import 'package:pocket_studio/features/hf/hf_tts_controller.dart';
-import 'package:pocket_studio/services/hf/hf_errors.dart';
-import 'package:pocket_studio/services/hf/hf_retry_policy.dart';
-import 'package:pocket_studio/services/hf/hf_tts_service.dart';
+import 'package:pocket_studio/core/filesystem/file_locations.dart';
+import 'package:pocket_studio/feature/subtitles/hf/hf_tts_controller.dart';
+import 'package:pocket_studio/core/network/hf/hf_errors.dart';
+import 'package:pocket_studio/core/network/hf/hf_retry_policy.dart';
+import 'package:pocket_studio/media/audio-processing/hf_tts_service.dart';
 
 import 'fake_hf_transport.dart';
 

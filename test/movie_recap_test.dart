@@ -3,10 +3,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:pocket_studio/services/movie_recap/job_service.dart';
-import 'package:pocket_studio/services/movie_recap/media_probe.dart';
-import 'package:pocket_studio/services/movie_recap/scene_baseline.dart';
-import 'package:pocket_studio/shared/models/movie_recap.dart';
+import 'package:pocket_studio/domain/project/job_service.dart';
+import 'package:pocket_studio/media/playback/media_probe.dart';
+import 'package:pocket_studio/domain/project/scene_baseline.dart';
+import 'package:pocket_studio/domain/project/movie_recap.dart';
 
 void main() {
   group('MediaProbe', () {

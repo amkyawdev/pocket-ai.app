@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import 'package:pocket_studio/core/errors/app_exception.dart';
-import 'package:pocket_studio/core/security/token_store.dart';
+import 'package:pocket_studio/core/common/errors/app_exception.dart';
+import 'package:pocket_studio/core/common/security/token_store.dart';
 import 'package:pocket_studio/core/network/api_client.dart';
-import 'package:pocket_studio/data/auth/cloudflare_auth_repository.dart';
+import 'package:pocket_studio/feature/authentication/data/cloudflare_auth_repository.dart';
 
 
 MockClient _client() {

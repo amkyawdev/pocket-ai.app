@@ -117,3 +117,63 @@ must not depend on any feature/domain module. No cycles.
 ## Next step
 See `docs/KOTLIN_MIGRATION_PLAN.md` for the phased, non-destructive plan and the
 exact approval needed before creating the tree.
+---
+
+# Implemented Flutter layout (Option C — chosen)
+
+The Flutter app now mirrors the target **module boundaries** under `lib/`
+(package imports are used so files move without relative-path breakage). The
+literal Kotlin/Gradle tree is not used because the app is Flutter (see the
+migration plan).
+
+```text
+lib/
+├── main.dart
+├── app/                      # startup, providers, router (app.dart, providers.dart, router.dart)
+├── core/
+│   ├── common/{errors,security,utils}/
+│   ├── database/             # json_file_store
+│   ├── datastore/            # settings_store
+│   ├── designsystem/{theme,design,widgets}/
+│   ├── filesystem/           # file_locations
+│   ├── model/                # user, provider_config, recap_script
+│   └── network/{providers,hf}/   # api_client + AI adapters + HF transport
+├── domain/
+│   ├── project/              # project + movie_recap models, repositories, job_service, scene_baseline
+│   ├── timeline/             # timeline model, editor, controller
+│   ├── export/               # render model (RenderPreset)
+│   └── usecases/             # recap_service, source_validator
+├── feature/
+│   ├── onboarding/           # get_started_screen
+│   ├── authentication/       # login/register/reset + auth data
+│   ├── home/                 # dashboard, main_scaffold
+│   ├── editor/               # editor_screen + recap/ + effects/ + recap_generator/
+│   ├── subtitles/            # subtitles UI, subtitle_studio, subtitle_repository, hf/ (translation+TTS UI)
+│   ├── audio/                # voice_audio_screen, tts repository, hf tts controller
+│   ├── rendering/            # render UI + media_engine UI
+│   ├── history/              # render_history_repository
+│   ├── settings/             # settings, api_keys, admin, settings data
+│   └── documentation/        # docs, about
+└── media/
+    ├── playback/             # media_probe (video_player usage stays in feature/player-equivalent editor)
+    ├── transformer/          # Media3 bridge models/channel/export_config
+    ├── subtitle-engine/      # srt_parser, subtitle model, chunker, translation service, hf/
+    ├── audio-processing/     # elevenlabs_tts, hf_tts_service
+    └── render-engine/        # render_service, ffmpeg_render_service, ffmpeg_command_builder
+```
+
+## Target modules intentionally not created (no code — not faked)
+| Target | Why absent | Status |
+| --- | --- | --- |
+| `core/permissions` | No runtime-permission code yet | Planned |
+| `feature/images` | No image import/editing implementation | Planned |
+| `feature/player` | Playback is embedded in `feature/editor` (video_player) | Planned (refactor) |
+| `media/opengl` | No OpenGL ES overlay/effect pipeline yet | Planned |
+| `media/codec` (Dart) | MediaCodec is Kotlin-only (`android/.../media_engine/CodecCapabilities.kt`) | Kotlin exists |
+| `media/effects` | FFmpeg effects live in `media/render-engine/ffmpeg_command_builder.dart` | Partial |
+| `build-logic` | Flutter app uses `android/*.gradle.kts`; no Gradle convention modules | N/A |
+
+## Verification after reorg
+- `flutter analyze --no-fatal-infos` → **0**
+- `flutter test` → **239 passed**
+- `flutter build apk --debug` → see commit/report.

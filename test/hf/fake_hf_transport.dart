@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
-import 'package:pocket_studio/services/hf/hf_client.dart';
-import 'package:pocket_studio/services/hf/hf_errors.dart';
-import 'package:pocket_studio/services/hf/hf_models.dart';
+import 'package:pocket_studio/core/network/hf/hf_client.dart';
+import 'package:pocket_studio/core/network/hf/hf_errors.dart';
+import 'package:pocket_studio/media/subtitle-engine/hf/hf_models.dart';
 
 class FakeHfTransport implements HfInferenceTransport {
   FakeHfTransport({this.configured = true});

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/services/hf/hf_language_codes.dart';
-import 'package:pocket_studio/services/hf/hf_model_registry.dart';
+import 'package:pocket_studio/media/subtitle-engine/hf/hf_language_codes.dart';
+import 'package:pocket_studio/media/subtitle-engine/hf/hf_model_registry.dart';
 
 void main() {
   group('HfLanguageCodes.resolve', () {

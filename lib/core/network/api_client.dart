@@ -4,8 +4,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
-import '../errors/app_exception.dart';
-import '../security/secret_redactor.dart';
+import 'package:pocket_studio/core/common/errors/app_exception.dart';
+import 'package:pocket_studio/core/common/security/secret_redactor.dart';
 
 /// A small HTTP client with per-request timeouts, bounded retries (only for
 /// idempotent GET requests) and provider-agnostic error mapping.

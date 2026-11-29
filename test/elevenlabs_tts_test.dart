@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:pocket_studio/services/tts/elevenlabs_tts.dart';
+import 'package:pocket_studio/media/audio-processing/elevenlabs_tts.dart';
 
 void main() {
   test('mp3 returns raw audio bytes and sends the key header', () async {

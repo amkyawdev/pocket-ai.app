@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'providers.dart';
-import 'router.dart';
-import 'theme/theme.dart';
+import 'package:pocket_studio/app/providers.dart';
+import 'package:pocket_studio/app/router.dart';
+import 'package:pocket_studio/core/designsystem/theme/theme.dart';
 
 /// Pocket Studio root widget. Encapsulates theme, localization and the router.
 class PocketStudioApp extends ConsumerWidget {

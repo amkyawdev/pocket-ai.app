@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/services/hf/translation_chunker.dart';
-import 'package:pocket_studio/shared/models/subtitle.dart';
+import 'package:pocket_studio/media/subtitle-engine/translation_chunker.dart';
+import 'package:pocket_studio/media/subtitle-engine/subtitle.dart';
 
 void main() {
   group('fromSrt', () {

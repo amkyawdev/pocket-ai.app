@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/services/editing/timeline_controller.dart';
-import 'package:pocket_studio/shared/models/timeline.dart';
+import 'package:pocket_studio/domain/timeline/timeline_controller.dart';
+import 'package:pocket_studio/domain/timeline/timeline.dart';
 
 void main() {
   test('replaceTrackClips puts subtitle cues on the timeline', () {

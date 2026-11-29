@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/core/storage/file_locations.dart';
-import 'package:pocket_studio/features/render/render_controller.dart' as ui;
-import 'package:pocket_studio/services/render/render_service.dart' as svc;
-import 'package:pocket_studio/shared/models/movie_recap.dart';
-import 'package:pocket_studio/shared/models/render.dart';
+import 'package:pocket_studio/core/filesystem/file_locations.dart';
+import 'package:pocket_studio/feature/rendering/render_controller.dart' as ui;
+import 'package:pocket_studio/media/render-engine/render_service.dart' as svc;
+import 'package:pocket_studio/domain/project/movie_recap.dart';
+import 'package:pocket_studio/domain/export/render.dart';
 
 class RecordingRenderer implements svc.RenderService {
   int? trimStart;

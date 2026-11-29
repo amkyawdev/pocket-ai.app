@@ -4,6 +4,15 @@ Audit of the **new required product scope** against the current repository.
 Framework: **Flutter** (Dart 3.14 / Flutter 3.50), Android-first, with a native
 Kotlin Media3 media-engine bridge added earlier.
 
+> **Path note (Option C reorg):** the app's `lib/` was reorganized to mirror the
+> target module boundaries. "Where (current)" paths below were captured **before**
+> that reorg; map old→new with: `lib/features/*`→`lib/feature/*`,
+> `lib/services/*`→`lib/media/*` or `lib/domain/*`, `lib/shared/models`→
+> `lib/core/model` / `lib/domain/*` / `lib/media/subtitle-engine`, `lib/data/*`→
+> `lib/feature/*` / `lib/domain/*`. The authoritative tree is in
+> `docs/PROJECT_STRUCTURE.md`.
+
+
 Status legend: **Implemented** · **Partial** · **Missing**
 
 | # | Requirement | Status | Where (current) | Gap / notes |

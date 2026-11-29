@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/services/render/ffmpeg_command_builder.dart';
-import 'package:pocket_studio/shared/models/render.dart';
+import 'package:pocket_studio/media/render-engine/ffmpeg_command_builder.dart';
+import 'package:pocket_studio/domain/export/render.dart';
 
 void main() {
   test('default render maps optional audio (silent-safe)', () {

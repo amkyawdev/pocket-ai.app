@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/services/hf/hf_errors.dart';
-import 'package:pocket_studio/services/hf/hf_retry_policy.dart';
+import 'package:pocket_studio/core/network/hf/hf_errors.dart';
+import 'package:pocket_studio/core/network/hf/hf_retry_policy.dart';
 
 void main() {
   group('HfRetryPolicy', () {

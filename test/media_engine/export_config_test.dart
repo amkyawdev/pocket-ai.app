@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/services/media_engine/export_config.dart';
-import 'package:pocket_studio/services/media_engine/media_engine_models.dart';
+import 'package:pocket_studio/media/transformer/export_config.dart';
+import 'package:pocket_studio/media/transformer/media_engine_models.dart';
 
 void main() {
   group('ExportConfig.create validation', () {

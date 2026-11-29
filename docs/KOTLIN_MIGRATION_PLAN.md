@@ -1,4 +1,10 @@
-# Flutter → Kotlin multi-module migration plan (approval required)
+# Flutter → Kotlin multi-module migration plan (DECISION: Option C)
+
+> **Decision:** the user chose **Option C** — keep Flutter and adopt the target
+> module boundaries under `lib/` (mechanical reorg). This has been implemented;
+> see the "Implemented Flutter layout" section in `docs/PROJECT_STRUCTURE.md`.
+> Options A/B remain available later if a Kotlin/Gradle tree is required.
+
 
 ## Finding
 The repository is a **Flutter** app (`lib/`, `pubspec.yaml`, `android/` is a

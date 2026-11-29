@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/services/hf/hf_errors.dart';
+import 'package:pocket_studio/core/network/hf/hf_errors.dart';
 
 void main() {
   group('HfErrorMapper.fromBackendResponse', () {

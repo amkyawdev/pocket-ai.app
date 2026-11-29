@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:pocket_studio/data/subtitles/srt_parser.dart';
-import 'package:pocket_studio/shared/models/subtitle.dart';
+import 'package:pocket_studio/media/subtitle-engine/srt_parser.dart';
+import 'package:pocket_studio/media/subtitle-engine/subtitle.dart';
 
 const _sample = '''
 1

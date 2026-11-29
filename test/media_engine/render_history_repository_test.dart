@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/core/storage/json_file_store.dart';
-import 'package:pocket_studio/data/render_history/render_history_repository.dart';
+import 'package:pocket_studio/core/database/json_file_store.dart';
+import 'package:pocket_studio/feature/history/render_history_repository.dart';
 
 void main() {
   late Directory tempDir;

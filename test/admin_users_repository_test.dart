@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/data/admin/admin_users_repository.dart';
+import 'package:pocket_studio/feature/settings/data/admin_users_repository.dart';
 
 void main() {
   group('AdminUser.fromJson', () {

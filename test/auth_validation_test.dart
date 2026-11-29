@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:pocket_studio/core/security/password_hasher.dart';
-import 'package:pocket_studio/core/utils/validators.dart';
+import 'package:pocket_studio/core/common/security/password_hasher.dart';
+import 'package:pocket_studio/core/common/utils/validators.dart';
 
 void main() {
   group('email validation', () {

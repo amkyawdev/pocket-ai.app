@@ -1,12 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/services/hf/hf_errors.dart';
-import 'package:pocket_studio/services/hf/hf_language_codes.dart';
-import 'package:pocket_studio/services/hf/hf_models.dart';
-import 'package:pocket_studio/services/hf/hf_model_registry.dart';
-import 'package:pocket_studio/services/hf/hf_retry_policy.dart';
-import 'package:pocket_studio/services/hf/hf_translation_service.dart';
-import 'package:pocket_studio/services/hf/translation_chunker.dart';
-import 'package:pocket_studio/shared/models/subtitle.dart';
+import 'package:pocket_studio/core/network/hf/hf_errors.dart';
+import 'package:pocket_studio/media/subtitle-engine/hf/hf_language_codes.dart';
+import 'package:pocket_studio/media/subtitle-engine/hf/hf_models.dart';
+import 'package:pocket_studio/media/subtitle-engine/hf/hf_model_registry.dart';
+import 'package:pocket_studio/core/network/hf/hf_retry_policy.dart';
+import 'package:pocket_studio/media/subtitle-engine/hf_translation_service.dart';
+import 'package:pocket_studio/media/subtitle-engine/translation_chunker.dart';
+import 'package:pocket_studio/media/subtitle-engine/subtitle.dart';
 
 import 'fake_hf_transport.dart';
 

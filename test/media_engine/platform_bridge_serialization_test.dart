@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/services/media_engine/media_engine_models.dart';
+import 'package:pocket_studio/media/transformer/media_engine_models.dart';
 
 /// Verifies the Dart side of the native bridge payload contracts. Field names
 /// here must match the Kotlin side (see docs/media_engine.md).

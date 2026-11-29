@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocket_studio/core/storage/file_locations.dart';
-import 'package:pocket_studio/core/storage/json_file_store.dart';
-import 'package:pocket_studio/data/render_history/render_history_repository.dart';
-import 'package:pocket_studio/features/media_engine/media_engine_controller.dart';
-import 'package:pocket_studio/services/media_engine/export_config.dart';
-import 'package:pocket_studio/services/media_engine/media_engine_models.dart';
-import 'package:pocket_studio/services/media_engine/media_engine_platform_api.dart';
+import 'package:pocket_studio/core/filesystem/file_locations.dart';
+import 'package:pocket_studio/core/database/json_file_store.dart';
+import 'package:pocket_studio/feature/history/render_history_repository.dart';
+import 'package:pocket_studio/feature/rendering/media_engine/media_engine_controller.dart';
+import 'package:pocket_studio/media/transformer/export_config.dart';
+import 'package:pocket_studio/media/transformer/media_engine_models.dart';
+import 'package:pocket_studio/media/transformer/media_engine_platform_api.dart';
 
 class _TestLocations extends FileLocations {
   _TestLocations(this.dir);
