@@ -179,8 +179,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   onPressed: auth.busy ? null : _submit,
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       'New to Pocket Studio? ',

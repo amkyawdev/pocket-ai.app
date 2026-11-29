@@ -23,11 +23,7 @@ class GlowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final base =
-        color ??
-        (theme.brightness == Brightness.dark
-            ? AppColors.darkSurface
-            : AppColors.lightSurface);
+    final base = color ?? theme.colorScheme.surface;
     final borderRadius = BorderRadius.circular(18);
 
     final surface = Container(
@@ -55,7 +51,10 @@ class GlowCard extends StatelessWidget {
                 ),
               ],
       ),
-      child: Padding(padding: padding, child: child),
+      child: Material(
+        color: Colors.transparent,
+        child: Padding(padding: padding, child: child),
+      ),
     );
 
     if (onTap == null) return surface;

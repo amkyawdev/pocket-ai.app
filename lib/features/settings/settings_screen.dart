@@ -108,38 +108,50 @@ class _ThemeSection extends ConsumerWidget {
 
     return GlowCard(
       padding: const EdgeInsets.all(14),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.brightness_6_outlined, size: 20),
-          const SizedBox(width: 10),
-          Text(
-            'Theme',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const Spacer(),
-          SegmentedButton<ThemeMode>(
-            segments: const [
-              ButtonSegment(
-                value: ThemeMode.light,
-                icon: Icon(Icons.light_mode_outlined, size: 18),
-                label: Text('Light'),
-              ),
-              ButtonSegment(
-                value: ThemeMode.dark,
-                icon: Icon(Icons.dark_mode_outlined, size: 18),
-                label: Text('Dark'),
-              ),
-              ButtonSegment(
-                value: ThemeMode.system,
-                icon: Icon(Icons.settings_brightness_outlined, size: 18),
-                label: Text('System'),
+          Row(
+            children: [
+              const Icon(Icons.brightness_6_outlined, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Theme',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ],
-            selected: {mode},
-            onSelectionChanged: (s) => controller.set(s.first),
-            showSelectedIcon: false,
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(
+                  value: ThemeMode.light,
+                  icon: Icon(Icons.light_mode_outlined, size: 18),
+                  label: Text('Light'),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.dark,
+                  icon: Icon(Icons.dark_mode_outlined, size: 18),
+                  label: Text('Dark'),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  icon: Icon(Icons.settings_brightness_outlined, size: 18),
+                  label: Text('System'),
+                ),
+              ],
+              selected: {mode},
+              onSelectionChanged: (s) => controller.set(s.first),
+              showSelectedIcon: false,
+            ),
           ),
         ],
       ),
@@ -171,28 +183,38 @@ class _LanguageSection extends ConsumerWidget {
             children: [
               const Icon(Icons.language_rounded, size: 20),
               const SizedBox(width: 10),
-              Text(
-                'App language',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
+              Expanded(
+                child: Text(
+                  'App language',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              const Spacer(),
-              DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: languages.containsKey(settings.appLanguage)
-                      ? settings.appLanguage
-                      : 'en',
-                  items: [
-                    for (final entry in languages.entries)
-                      DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) settings.setAppLanguage(v);
-                  },
+              Flexible(
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    value: languages.containsKey(settings.appLanguage)
+                        ? settings.appLanguage
+                        : 'en',
+                    items: [
+                      for (final entry in languages.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(
+                            entry.value,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) settings.setAppLanguage(v);
+                    },
+                  ),
                 ),
               ),
             ],
@@ -286,8 +308,9 @@ class _PromptSectionState extends ConsumerState<_PromptSection> {
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
             children: [
               TextButton(
                 onPressed: () {

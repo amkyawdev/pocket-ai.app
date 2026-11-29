@@ -103,8 +103,11 @@ class PsButton extends StatelessWidget {
   }
 
   Widget _content(ThemeData theme, {bool lightText = false}) {
-    final labelWidget = Text(
+    final labelText = Text(
       label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
       style: TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w700,
@@ -121,11 +124,15 @@ class PsButton extends StatelessWidget {
         ),
       );
     }
-    if (icon == null) return labelWidget;
+    if (icon == null) return labelText;
     return Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
-      children: [Icon(icon, size: 19), const SizedBox(width: 8), labelWidget],
+      children: [
+        Icon(icon, size: 19),
+        const SizedBox(width: 8),
+        Flexible(child: labelText),
+      ],
     );
   }
 }

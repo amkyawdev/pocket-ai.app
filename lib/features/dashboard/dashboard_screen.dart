@@ -151,7 +151,7 @@ class _QuickTools extends StatelessWidget {
         maxCrossAxisExtent: 180,
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        mainAxisExtent: 104,
+        mainAxisExtent: 116,
       ),
       itemBuilder: (context, i) {
         final (icon, label, route) = tools[i];
@@ -191,15 +191,17 @@ class _QuickToolTile extends StatelessWidget {
             child: Icon(icon, size: 22, color: AppColors.violetBright),
           ),
           const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w700,
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

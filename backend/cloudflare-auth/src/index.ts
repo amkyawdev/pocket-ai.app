@@ -4,7 +4,13 @@
  * Telegram bot; only approved users can log in. `/revoke <email>` removes a
  * user (and their sessions). `BOT_TOKEN` is a worker secret, never embedded.
  */
-import { hashPassword, randomSalt, randomToken, verifyPassword } from './crypto';
+import {
+  hashPassword,
+  randomSalt,
+  randomToken,
+  timingSafeEqual,
+  verifyPassword,
+} from './crypto';
 
 async function ensureSchema(env: Env): Promise<void> {
   const statements: string[] = [
@@ -51,6 +57,8 @@ interface Env {
   WEBHOOK_SECRET?: string;
   /** Local-dev only: return the reset token in the response. Default OFF. */
   DEV_RESET?: string;
+  /** Allowed CORS origin (defaults to the worker origin, never '*'). */
+  CORS_ORIGIN?: string;
 }
 
 interface UserRow {
@@ -64,25 +72,37 @@ interface UserRow {
   approved_at: string | null;
 }
 
+// Only the configured web origin may read cross-origin responses. Defaults to
+// the worker's own origin; override with the CORS_ORIGIN secret/var.
+let corsOrigin = 'https://app.burme.workers.dev';
+
 const json = (status: number, body: unknown, extra?: HeadersInit): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', ...extra },
+    headers: {
+      'content-type': 'application/json',
+      'access-control-allow-origin': corsOrigin,
+      vary: 'Origin',
+      ...extra,
+    },
   });
 
-const cors = new Response(null, {
-  headers: {
-    'access-control-allow-origin': '*',
-    'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
-    'access-control-allow-headers': 'content-type,authorization',
-  },
-});
+const preflight = (): Response =>
+  new Response(null, {
+    headers: {
+      'access-control-allow-origin': corsOrigin,
+      'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
+      'access-control-allow-headers': 'content-type,authorization',
+      vary: 'Origin',
+    },
+  });
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (env.CORS_ORIGIN) corsOrigin = env.CORS_ORIGIN;
     if (url.pathname !== '/health') await ensureSchema(env).catch(() => undefined);
-    if (request.method === 'OPTIONS') return cors;
+    if (request.method === 'OPTIONS') return preflight();
     try {
       if (url.pathname === '/health') return json(200, { ok: true });
       if (url.pathname === '/api/debug') {
@@ -314,7 +334,7 @@ async function telegramWebhook(request: Request, env: Env): Promise<Response> {
   if (!expectedSecret) return json(503, { error: 'webhook_not_configured' });
   const providedSecret =
     request.headers.get('x-telegram-bot-api-secret-token') ?? '';
-  if (providedSecret !== expectedSecret) {
+  if (!timingSafeEqual(providedSecret, expectedSecret)) {
     return json(401, { error: 'invalid_webhook_secret' });
   }
 
