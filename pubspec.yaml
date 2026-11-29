@@ -35,6 +35,7 @@ dependencies:
   video_player: ^2.14.1
   ffmpeg_kit_flutter_new: ^5.0.0
   imgly_editor: ^1.86.2
+  package_info_plus: ^9.0.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

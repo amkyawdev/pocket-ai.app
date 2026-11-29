@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
+import '../../shared/widgets/app_version_label.dart';
 import '../../shared/widgets/glow_card.dart';
 import '../../shared/widgets/ps_brand.dart';
 
@@ -22,11 +23,8 @@ class AboutScreen extends StatelessWidget {
             children: [
               const PsBrand(markSize: 44),
               const SizedBox(height: 12),
-              Text(
-                'Pocket Studio v0.2.5',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+              const AppVersionLabel(
+                style: TextStyle(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 6),
               Text(

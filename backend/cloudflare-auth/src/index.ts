@@ -45,6 +45,7 @@ interface Env {
   BOT_TOKEN: string;
   APP_NAME?: string;
   ADMIN_CHAT_ID?: string;
+  ADMIN_API_KEY?: string;
 }
 
 interface UserRow {
@@ -97,6 +98,7 @@ export default {
       if (url.pathname === '/webhook/telegram' && request.method === 'POST') return telegramWebhook(request, env);
       if (url.pathname === '/api/set-webhook' && request.method === 'GET') return setWebhook(request, env);
       if (url.pathname === '/api/bot/menu' && request.method === 'GET') return registerBotMenu(env);
+      if (url.pathname === '/api/users' && request.method === 'GET') return listUsers(request, env);
       return json(404, { error: 'not_found' });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'internal_error';
@@ -110,6 +112,20 @@ export default {
 async function userByEmail(env: Env, email: string): Promise<UserRow | null> {
   const row = await env.POCKET_RECAP.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
   return row ? (row as unknown as UserRow) : null;
+}
+
+/** Admin read-only user listing for the in-app Admin page. Never exposes
+ *  salt/password_hash. Gated by the ADMIN_API_KEY worker secret. */
+async function listUsers(request: Request, env: Env): Promise<Response> {
+  const key = env.ADMIN_API_KEY;
+  if (!key) return json(401, { error: 'admin_not_configured' });
+  const auth = request.headers.get('authorization') ?? '';
+  const provided = auth.startsWith('Bearer ') ? auth.slice(7) : auth;
+  if (!provided || provided !== key) return json(401, { error: 'unauthorized' });
+  const { results } = await env.POCKET_RECAP.prepare(
+    'SELECT email, display_name AS name, status, verified, created_at, approved_at FROM users ORDER BY created_at DESC',
+  ).all();
+  return json(200, { users: results });
 }
 
 async function getAdminChatId(env: Env): Promise<string> {

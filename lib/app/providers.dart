@@ -8,6 +8,7 @@ import '../core/storage/file_locations.dart';
 import '../core/storage/json_file_store.dart';
 import '../core/storage/settings_store.dart';
 import '../core/security/token_store.dart';
+import '../data/admin/admin_users_repository.dart';
 import '../data/api_keys/api_key_repository.dart';
 import '../data/auth/auth_repository.dart';
 import '../data/auth/cloudflare_auth_repository.dart';
@@ -67,6 +68,18 @@ final apiKeyRepositoryProvider = Provider<ApiKeyRepository>(
   (ref) =>
       ApiKeyRepository(ref.watch(vaultProvider), ref.watch(jsonStoreProvider)),
 );
+
+/// Admin user listing, wired to the same worker as auth. The key is compiled
+/// in via `--dart-define=CF_ADMIN_KEY=` at build time.
+final adminUsersRepositoryProvider = Provider<AdminUsersRepository>((ref) {
+  const cfUrl = String.fromEnvironment('CF_AUTH_URL');
+  const adminKey = String.fromEnvironment('CF_ADMIN_KEY');
+  return AdminUsersRepository(baseUrl: cfUrl, adminKey: adminKey);
+});
+
+final adminUsersProvider = FutureProvider.autoDispose<List<AdminUser>>((ref) {
+  return ref.read(adminUsersRepositoryProvider).listUsers();
+});
 
 final subtitleRepositoryProvider = Provider<SubtitleRepository>(
   (ref) => SubtitleRepository(ref.watch(locationsProvider)),

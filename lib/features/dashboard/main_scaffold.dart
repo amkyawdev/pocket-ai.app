@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
+import '../../shared/widgets/app_version_label.dart';
 import '../../shared/widgets/page_background.dart';
 import '../../shared/widgets/ps_brand.dart';
 
@@ -201,8 +202,7 @@ class _AppDrawer extends ConsumerWidget {
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                'Pocket Studio v0.2.5',
+              child: AppVersionLabel(
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
                 ),
