@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../core/errors/app_exception.dart';
 import '../../core/network/api_client.dart';
+import '../../core/security/token_store.dart';
 
 /// A single user row shown on the Admin page (read-only mirror of the worker's
 /// D1 `users` table, minus credentials).
@@ -43,24 +44,34 @@ class AdminUser {
 /// Fetches the user list from the Cloudflare auth worker's `GET /api/users`
 /// (admin-gated read-only endpoint).
 class AdminUsersRepository {
-  AdminUsersRepository({required String baseUrl, required String adminKey})
-    : _base = baseUrl.replaceAll(RegExp(r'/+$'), ''),
-      _adminKey = adminKey,
-      _api = ApiClient();
+  AdminUsersRepository({
+    required String baseUrl,
+    required TokenStore tokens,
+    ApiClient? api,
+  }) : _base = baseUrl.replaceAll(RegExp(r'/+$'), ''),
+       _tokens = tokens,
+       _api = api ?? ApiClient();
 
   final String _base;
-  final String _adminKey;
+  final TokenStore _tokens;
   final ApiClient _api;
 
   Future<List<AdminUser>> listUsers() async {
+    // Authorization is enforced server-side; we only send the user's own
+    // session token. No admin key is compiled into the app.
+    final token = await _tokens.read();
+    if (token == null) {
+      throw ValidationException('Sign in with an admin account to view users.');
+    }
     final res = await _api.get(
       '$_base/api/users',
-      headers: {'Authorization': 'Bearer $_adminKey'},
+      headers: {'Authorization': 'Bearer $token'},
     );
     if (res.statusCode == 401) {
-      throw ValidationException(
-        'Admin access denied (invalid or missing admin key).',
-      );
+      throw ValidationException('Session expired. Please sign in again.');
+    }
+    if (res.statusCode == 403) {
+      throw ValidationException('This account is not an admin.');
     }
     if (res.statusCode != 200) {
       throw AppException('Failed to load users (HTTP ${res.statusCode}).');

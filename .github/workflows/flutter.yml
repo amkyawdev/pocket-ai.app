@@ -61,8 +61,7 @@ jobs:
       - name: Build Android debug APK
         env:
           CF_AUTH_URL: ${{ secrets.CF_AUTH_URL }}
-          CF_ADMIN_KEY: ${{ secrets.CF_ADMIN_KEY }}
-        run: flutter build apk --debug "--dart-define=CF_AUTH_URL=$CF_AUTH_URL" "--dart-define=CF_ADMIN_KEY=$CF_ADMIN_KEY"
+        run: flutter build apk --debug "--dart-define=CF_AUTH_URL=$CF_AUTH_URL"
 
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4

@@ -45,7 +45,12 @@ interface Env {
   BOT_TOKEN: string;
   APP_NAME?: string;
   ADMIN_CHAT_ID?: string;
-  ADMIN_API_KEY?: string;
+  /** Comma-separated admin account emails allowed to read the user list. */
+  ADMIN_EMAILS?: string;
+  /** Telegram webhook secret (X-Telegram-Bot-Api-Secret-Token). */
+  WEBHOOK_SECRET?: string;
+  /** Local-dev only: return the reset token in the response. Default OFF. */
+  DEV_RESET?: string;
 }
 
 interface UserRow {
@@ -114,14 +119,19 @@ async function userByEmail(env: Env, email: string): Promise<UserRow | null> {
   return row ? (row as unknown as UserRow) : null;
 }
 
-/** Admin read-only user listing for the in-app Admin page. Never exposes
- *  salt/password_hash. Gated by the ADMIN_API_KEY worker secret. */
+/** Admin read-only user listing. Authorization is enforced server-side only:
+ *  the caller must be a signed-in, approved user whose email is in the
+ *  ADMIN_EMAILS allowlist. Never exposes salt/password_hash. No static key. */
 async function listUsers(request: Request, env: Env): Promise<Response> {
-  const key = env.ADMIN_API_KEY;
-  if (!key) return json(401, { error: 'admin_not_configured' });
-  const auth = request.headers.get('authorization') ?? '';
-  const provided = auth.startsWith('Bearer ') ? auth.slice(7) : auth;
-  if (!provided || provided !== key) return json(401, { error: 'unauthorized' });
+  const user = await requireSession(env, request);
+  if (!user) return json(401, { error: 'unauthorized' });
+  const admins = (env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (!admins.includes(user.email.toLowerCase())) {
+    return json(403, { error: 'forbidden' });
+  }
   const { results } = await env.POCKET_RECAP.prepare(
     'SELECT email, display_name AS name, status, verified, created_at, approved_at FROM users ORDER BY created_at DESC',
   ).all();
@@ -228,15 +238,29 @@ async function deleteAccount(request: Request, env: Env): Promise<Response> {
 async function requestReset(request: Request, env: Env): Promise<Response> {
   const body = (await request.json()) as { email?: string };
   const email = (body.email ?? '').trim().toLowerCase();
-  const result = <const>{ ok: true };
+  // Always answer generically to prevent account enumeration.
   if (await userByEmail(env, email)) {
     const token = randomToken();
     const expires = Math.floor(Date.now() / 1000) + 60 * 60;
     await env.POCKET_RECAP.prepare('INSERT INTO resets (token, email, expires_at) VALUES (?, ?, ?)')
       .bind(token, email, expires).run();
-    return json(200, { ...result, devResetToken: token });
+    // Deliver out-of-band to the configured admin — NEVER to the requester.
+    const chatId = await getAdminChatId(env);
+    if (chatId) {
+      await tgRequest(env, 'sendMessage', {
+        chat_id: chatId,
+        text:
+          `Password reset requested for ${email}\n` +
+          `Token (valid 1h): ${token}\n` +
+          `Share only with the account owner — anyone with this token can reset the password.`,
+      });
+    }
+    // Local-dev escape hatch only; default OFF. Never enable in production.
+    if ((env.DEV_RESET ?? '').toLowerCase() === 'true') {
+      return json(200, { ok: true, devResetToken: token });
+    }
   }
-  return json(200, result);
+  return json(200, { ok: true });
 }
 
 async function resetPassword(request: Request, env: Env): Promise<Response> {
@@ -285,13 +309,33 @@ async function notifyPending(env: Env, user: UserRow): Promise<void> {
 }
 
 async function telegramWebhook(request: Request, env: Env): Promise<Response> {
+  // 1) Verify the request genuinely comes from Telegram (secret token header).
+  const expectedSecret = env.WEBHOOK_SECRET ?? '';
+  if (!expectedSecret) return json(503, { error: 'webhook_not_configured' });
+  const providedSecret =
+    request.headers.get('x-telegram-bot-api-secret-token') ?? '';
+  if (providedSecret !== expectedSecret) {
+    return json(401, { error: 'invalid_webhook_secret' });
+  }
+
   const update = (await request.json()) as {
-    callback_query?: { id?: string; data?: string; message?: { chat?: { id?: number }; message_id?: number } };
+    callback_query?: {
+      id?: string;
+      data?: string;
+      from?: { id?: number };
+      message?: { chat?: { id?: number }; message_id?: number };
+    };
     message?: { text?: string; chat?: { id?: number }; message_id?: number };
   };
 
   const cb = update.callback_query;
   if (cb?.data) {
+    // 2) Verify the actor is the configured admin before approving/rejecting.
+    const adminId = await getAdminChatId(env);
+    const actorId = `${cb.from?.id ?? cb.message?.chat?.id ?? ''}`;
+    if (!adminId || actorId !== `${adminId}`) {
+      return json(403, { error: 'forbidden' });
+    }
     const [action, email] = cb.data.split(':');
     const user = email ? await userByEmail(env, email) : null;
     if (user && (action === 'approve' || action === 'reject')) {
@@ -384,7 +428,10 @@ async function registerBotMenu(env: Env): Promise<Response> {
 async function setWebhook(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const hook = `${url.origin}/webhook/telegram`;
-  const res = await tgRequest(env, 'setWebhook', { url: hook });
+  // Register the secret token so Telegram signs every update it sends.
+  const payload: Record<string, unknown> = { url: hook };
+  if (env.WEBHOOK_SECRET) payload.secret_token = env.WEBHOOK_SECRET;
+  const res = await tgRequest(env, 'setWebhook', payload);
   const text = await res.text();
   return json(200, { webhook: hook, telegram: text });
 }

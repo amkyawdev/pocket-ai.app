@@ -70,12 +70,15 @@ final apiKeyRepositoryProvider = Provider<ApiKeyRepository>(
       ApiKeyRepository(ref.watch(vaultProvider), ref.watch(jsonStoreProvider)),
 );
 
-/// Admin user listing, wired to the same worker as auth. The key is compiled
-/// in via `--dart-define=CF_ADMIN_KEY=` at build time.
+/// Admin user listing, wired to the same worker as auth. Authorization is
+/// enforced server-side against the signed-in session — no key is embedded in
+/// the app.
 final adminUsersRepositoryProvider = Provider<AdminUsersRepository>((ref) {
   const cfUrl = String.fromEnvironment('CF_AUTH_URL');
-  const adminKey = String.fromEnvironment('CF_ADMIN_KEY');
-  return AdminUsersRepository(baseUrl: cfUrl, adminKey: adminKey);
+  return AdminUsersRepository(
+    baseUrl: cfUrl,
+    tokens: VaultTokenStore(ref.watch(vaultProvider)),
+  );
 });
 
 final adminUsersProvider = FutureProvider.autoDispose<List<AdminUser>>((ref) {
