@@ -45,7 +45,6 @@ class RenderScreen extends ConsumerStatefulWidget {
 
 class _RenderScreenState extends ConsumerState<RenderScreen> {
   _OutputKind _outputType = _OutputKind.video;
-  bool _subtitleBurnIn = true;
   double _voiceVolume = 0.8;
   double _bgmVolume = 0.5;
   bool _logOpen = false;
@@ -232,7 +231,7 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
         _RenderHeader(
           projectTitle:
               widget.editorProject?.title ?? project?.title ?? 'No project',
-          engine: _enableMedia3 ? 'FFmpeg + Media3 (experimental)' : 'FFmpeg (libx264)',
+          engine: 'FFmpeg (libx264)',
           mode: state.phase,
           onBack: () => context.go(GoRoutes.editor),
         ),
@@ -245,12 +244,13 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
           _OutputSettings(
             preset: state.preset,
             outputType: _outputType,
-            subtitleBurnIn: _subtitleBurnIn,
+            subtitleBurnIn: state.preset.subtitleBurnIn,
             voiceVolume: _voiceVolume,
             bgmVolume: _bgmVolume,
             onOutputType: (t) => setState(() => _outputType = t),
             onPresetChanged: controller.updatePreset,
-            onSubtitleMode: (b) => setState(() => _subtitleBurnIn = b),
+            onSubtitleMode: (b) =>
+                controller.updatePreset(state.preset.copyWith(subtitleBurnIn: b)),
             onVoiceVolume: (v) => setState(() => _voiceVolume = v),
             onBgmVolume: (v) => setState(() => _bgmVolume = v),
           ),
@@ -274,7 +274,6 @@ class _RenderScreenState extends ConsumerState<RenderScreen> {
     );
   }
 
-  static const _enableMedia3 = bool.fromEnvironment('EXPERIMENTAL_MEDIA3');
 
   String? _estimated(RenderState s) {
     if (s.progress <= 0.02) return null;

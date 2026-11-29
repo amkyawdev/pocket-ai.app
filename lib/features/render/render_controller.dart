@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/storage/file_locations.dart';
@@ -139,6 +141,9 @@ class RenderController extends StateNotifier<RenderState> {
     );
 
     try {
+      final subtitlePath = state.preset.subtitleBurnIn
+          ? await _writeBurnInSubtitles()
+          : null;
       final controller = _render.start(
         projectId: project.id,
         title: project.title,
@@ -149,6 +154,7 @@ class RenderController extends StateNotifier<RenderState> {
         effects: _editorProject?.effects ?? const [],
         trimStartMs: _editorProject?.trimStartMs ?? 0,
         trimEndMs: _editorProject?.trimEndMs ?? 0,
+        subtitlePath: subtitlePath,
       );
       _active = controller;
       await for (final event in controller.events) {
@@ -180,6 +186,41 @@ class RenderController extends StateNotifier<RenderState> {
     } finally {
       _active = null;
     }
+  }
+
+  /// Writes the editor's script subtitles to a temp .srt so the FFmpeg renderer
+  /// can burn them into the video.
+  Future<String?> _writeBurnInSubtitles() async {
+    final project = _editorProject;
+    final scenes = project?.script?.scenes;
+    if (scenes == null || scenes.isEmpty) return null;
+    final buffer = StringBuffer();
+    var index = 1;
+    for (final scene in scenes) {
+      final text = scene.subtitle.isNotEmpty ? scene.subtitle : scene.narration;
+      if (text.trim().isEmpty) continue;
+      buffer
+        ..writeln(index)
+        ..writeln(
+          '${_srtTime(scene.startMs)} --> ${_srtTime(scene.startMs + scene.durationMs)}',
+        )
+        ..writeln(text)
+        ..writeln();
+      index++;
+    }
+    if (index == 1) return null;
+    final dir = await _locations.temp();
+    final file = File('${dir.path}/burn_${project!.id}.srt');
+    await file.writeAsString(buffer.toString());
+    return file.path;
+  }
+
+  static String _srtTime(int ms) {
+    final h = (ms ~/ 3600000).toString().padLeft(2, '0');
+    final m = ((ms ~/ 60000) % 60).toString().padLeft(2, '0');
+    final s = ((ms ~/ 1000) % 60).toString().padLeft(2, '0');
+    final milli = (ms % 1000).toString().padLeft(3, '0');
+    return '$h:$m:$s,$milli';
   }
 
   RenderPhase _phaseFor(String status) => switch (status) {

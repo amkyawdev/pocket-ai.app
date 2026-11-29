@@ -45,8 +45,6 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   _Ratio _ratio = _Ratio.portrait9x16;
   double _pxPerSecond = 60;
   bool _fullscreen = false;
-  final Set<String> _mutedClipIds = {};
-  final Map<String, String> _subtitlePresets = {};
 
   int? _draftStartMs;
   int? _draftTrimStartMs;
@@ -268,6 +266,14 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     if (_fullscreen) return _fullscreenPreview(context);
 
     final project = ref.watch(movieRecapControllerProvider).current;
+    final mutedIds = <String>{
+      for (final c in _timeline.model.allClips())
+        if (c.isMuted) c.id,
+    };
+    final subtitleStyles = <String, String>{
+      for (final c in _timeline.model.allClips())
+        if (c.style.isNotEmpty) c.id: c.style,
+    };
     return Column(
       children: [
         _EditorTopBar(
@@ -295,8 +301,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           playheadMs: _timeline.playheadMs,
           pxPerSecond: _pxPerSecond,
           selectedClipId: _timeline.selectedClipId,
-          mutedIds: _mutedClipIds,
-          subtitlePresets: _subtitlePresets,
+          mutedIds: mutedIds,
+          subtitlePresets: subtitleStyles,
           draftStartMs: _draftStartMs,
           draftTrimStartMs: _draftTrimStartMs,
           draftTrimEndMs: _draftTrimEndMs,
@@ -324,7 +330,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         ),
         _EditorToolbar(
           selected: _selected,
-          muted: _mutedClipIds,
+          muted: mutedIds,
           onMedia: _pickVideo,
           onAddVoice: () => _addClip(
             ClipType.voiceover,
@@ -381,14 +387,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   void _toggleMute() {
     final clip = _selected;
     if (clip == null) return;
-    setState(() {
-      if (!_mutedClipIds.remove(clip.id)) _mutedClipIds.add(clip.id);
-    });
+    _timeline.setClipVolume(clip.id, clip.isMuted ? 1.0 : 0.0);
   }
 
   String? _subtitleAt(int ms) {
     final presetStyle = _selected?.type == ClipType.subtitle
-        ? _subtitlePresets[_selected!.id]
+        ? _selected!.style
         : null;
     final doc = ref.read(subtitlesControllerProvider).doc;
     if (doc != null) {
@@ -463,7 +467,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       context: context,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => _VoiceSheet(clip: clip),
+      builder: (context) => _VoiceSheet(
+        clip: clip,
+        onVolume: (v) => _timeline.setClipVolume(clip.id, v),
+      ),
     );
   }
 
@@ -490,10 +497,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (context) => _SubtitlePresetSheet(
-        selected: _subtitlePresets[clip.id],
+        selected: clip.style.isEmpty ? null : clip.style,
         onSelect: (preset) {
           Navigator.of(context).pop();
-          setState(() => _subtitlePresets[clip.id] = preset);
+          _timeline.setClipStyle(clip.id, preset);
         },
       ),
     );
@@ -506,27 +513,34 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (context) => FractionallySizedBox(
-        heightFactor: 0.9,
-        child: Column(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.closed_caption_outlined),
-              title: const Text('Subtitles'),
-              subtitle: const Text('Import and edit an SRT or TXT file'),
-              trailing: IconButton(
-                tooltip: 'Close subtitles',
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
+        heightFactor: 0.62,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          decoration: BoxDecoration(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(20),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                'Imported subtitles appear in preview during this session.',
-              ),
+            border: Border.all(
+              color: AppColors.darkOutline.withValues(alpha: 0.6),
             ),
-            const Expanded(child: SubtitlesScreen()),
-          ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.closed_caption_outlined),
+                title: const Text('Subtitles & translate'),
+                subtitle: const Text('Live stream editing over the preview'),
+                trailing: IconButton(
+                  tooltip: 'Close subtitles',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+              const Expanded(child: SubtitlesScreen()),
+            ],
+          ),
         ),
       ),
     );
@@ -622,7 +636,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                   child: _SubtitleChip(
                     text: subtitle,
                     preset: _selected?.type == ClipType.subtitle
-                        ? _subtitlePresets[_selected!.id]
+                        ? _selected!.style
                         : null,
                   ),
                 ),
@@ -1934,16 +1948,17 @@ class _SpeedSheet extends StatelessWidget {
 }
 
 class _VoiceSheet extends StatefulWidget {
-  const _VoiceSheet({required this.clip});
+  const _VoiceSheet({required this.clip, required this.onVolume});
 
   final TimelineClip clip;
+  final ValueChanged<double> onVolume;
 
   @override
   State<_VoiceSheet> createState() => _VoiceSheetState();
 }
 
 class _VoiceSheetState extends State<_VoiceSheet> {
-  double _volume = 0.8;
+  late double _volume = widget.clip.volume;
 
   @override
   Widget build(BuildContext context) {
@@ -1982,7 +1997,10 @@ class _VoiceSheetState extends State<_VoiceSheet> {
           const SizedBox(height: 10),
           Slider(
             value: _volume,
-            onChanged: (v) => setState(() => _volume = v),
+            onChanged: (v) {
+              setState(() => _volume = v);
+              widget.onVolume(v);
+            },
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

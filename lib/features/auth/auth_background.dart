@@ -18,10 +18,19 @@ class AuthBackground extends StatelessWidget {
     return PageBackground(
       child: Stack(
         children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Image.asset(
+                'assets/icon/auth_bg.png',
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
           if (isDark)
             Positioned.fill(
               child: IgnorePointer(
-                child: CustomPaint(painter: _BackdropPainter()),
+                child: ColoredBox(color: Colors.black.withValues(alpha: 0.32)),
               ),
             ),
           if (isDark)
@@ -67,49 +76,6 @@ class AuthBackground extends StatelessWidget {
       ),
     );
   }
-}
-
-class _BackdropPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-
-    // Top spotlight.
-    final spot = Paint()
-      ..shader = RadialGradient(
-        colors: [Colors.white.withValues(alpha: 0.10), Colors.transparent],
-        stops: const [0.0, 0.9],
-      ).createShader(
-        Rect.fromCircle(
-          center: Offset(size.width * 0.5, -size.height * 0.08),
-          radius: size.height * 0.72,
-        ),
-      );
-    canvas.drawRect(rect, spot);
-
-    // Diagonal light streaks.
-    final streak = Paint()
-      ..color = Colors.white.withValues(alpha: 0.025)
-      ..strokeWidth = 1.2;
-    for (var i = -size.height; i < size.width + size.height; i += 48) {
-      canvas.drawLine(
-        Offset(i.toDouble(), 0),
-        Offset(i + size.height * 0.45, size.height),
-        streak,
-      );
-    }
-
-    // Vignette to focus the center.
-    final vignette = Paint()
-      ..shader = RadialGradient(
-        colors: [Colors.transparent, Colors.black.withValues(alpha: 0.6)],
-        stops: const [0.5, 1.0],
-      ).createShader(rect);
-    canvas.drawRect(rect, vignette);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _Glow extends StatelessWidget {

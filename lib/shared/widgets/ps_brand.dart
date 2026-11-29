@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/colors.dart';
-import 'svg_icon.dart';
 
-/// Pocket Studio brand mark — an original gradient play/spark mark.
+/// Pocket Studio brand mark. Uses the exact same image as the launcher icon so
+/// the in-app logo and the app icon are one and the same artwork.
 class PsBrandMark extends StatelessWidget {
   const PsBrandMark({super.key, this.size = 34, this.borderRadius = 10});
 
   final double size;
   final double borderRadius;
+
+  static const assetPath = 'assets/icon/app_icon.png';
 
   @override
   Widget build(BuildContext context) {
@@ -17,11 +19,6 @@ class PsBrandMark extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(borderRadius),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: AppColors.gradientBrand,
-        ),
         boxShadow: [
           BoxShadow(
             color: AppColors.violet.withValues(alpha: 0.45),
@@ -30,12 +27,8 @@ class PsBrandMark extends StatelessWidget {
           ),
         ],
       ),
-      child: SvgIcon(
-        'assets/svg/brand_mark.svg',
-        size: size,
-        fallback: Icons.bolt_rounded,
-        color: Colors.white,
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(assetPath, width: size, height: size, fit: BoxFit.cover),
     );
   }
 }

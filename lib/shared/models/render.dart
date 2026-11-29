@@ -45,6 +45,7 @@ class RenderPreset {
     this.voice = '',
     this.speed = 1.0,
     this.encodePreset = 'balanced',
+    this.subtitleBurnIn = false,
   });
 
   final String ratio;
@@ -58,6 +59,9 @@ class RenderPreset {
 
   /// Speed/quality trade-off: 'fast' | 'balanced' | 'high'.
   final String encodePreset;
+
+  /// Burn subtitles into the video (vs. exporting a separate .srt).
+  final bool subtitleBurnIn;
 
   ({int width, int height}) get dimensions => Ratios.dimensions(ratio, quality);
 
@@ -73,6 +77,7 @@ class RenderPreset {
     String? voice,
     double? speed,
     String? encodePreset,
+    bool? subtitleBurnIn,
   }) => RenderPreset(
     ratio: ratio ?? this.ratio,
     quality: quality ?? this.quality,
@@ -83,6 +88,7 @@ class RenderPreset {
     voice: voice ?? this.voice,
     speed: speed ?? this.speed,
     encodePreset: encodePreset ?? this.encodePreset,
+    subtitleBurnIn: subtitleBurnIn ?? this.subtitleBurnIn,
   );
 
   Map<String, dynamic> toJson() => {
@@ -95,6 +101,7 @@ class RenderPreset {
     'voice': voice,
     'speed': speed,
     'encodePreset': encodePreset,
+    'subtitleBurnIn': subtitleBurnIn,
   };
 
   static RenderPreset fromJson(Map<String, dynamic> json) => RenderPreset(
@@ -107,6 +114,7 @@ class RenderPreset {
     voice: json['voice'] as String? ?? '',
     speed: (json['speed'] as num?)?.toDouble() ?? 1.0,
     encodePreset: json['encodePreset'] as String? ?? 'balanced',
+    subtitleBurnIn: json['subtitleBurnIn'] as bool? ?? false,
   );
 }
 

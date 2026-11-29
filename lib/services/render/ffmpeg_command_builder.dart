@@ -23,11 +23,23 @@ class FfmpegCommandBuilder {
     String? logoPath,
     List<String>? audioInputs,
     List<String>? narrationPath,
+    List<String> effects = const [],
+    int trimStartMs = 0,
+    int trimEndMs = 0,
   }) {
     if (inputVideos.isEmpty) {
       throw ArgumentError('Render requires at least one input video.');
     }
     final args = <String>['-hide_banner', '-y'];
+    final hasTrim = trimEndMs > trimStartMs && trimStartMs >= 0;
+    if (hasTrim) {
+      args.addAll([
+        '-ss',
+        (trimStartMs / 1000).toStringAsFixed(3),
+        '-to',
+        (trimEndMs / 1000).toStringAsFixed(3),
+      ]);
+    }
     for (final video in inputVideos) {
       args.addAll(['-i', video]);
     }
@@ -48,6 +60,17 @@ class FfmpegCommandBuilder {
     var lastVideo = '[0:v]';
 
     final vf = StringBuffer('$lastVideo$scale');
+    if (effects.isNotEmpty) {
+      final fx = <String>[];
+      for (final effect in effects) {
+        final f = effectFilter(effect, dims.width, dims.height, preset.fps);
+        if (f == null) {
+          throw ArgumentError('Unsupported export effects: $effect.');
+        }
+        fx.add(f);
+      }
+      vf.write(',${fx.join(',')}');
+    }
     if (subtitlePath != null) {
       vf.write(',ass=filename=${filterEscape(subtitlePath)}');
     }
@@ -107,18 +130,22 @@ class FfmpegCommandBuilder {
       args.addAll(['-filter_complex', filterComplex]);
     }
 
+    final (encodeProfile, crf) = switch (preset.encodePreset) {
+      'fast' => ('veryfast', preset.quality == '4K' ? '23' : '26'),
+      'high' => ('slow', preset.quality == '4K' ? '18' : '20'),
+      _ => ('medium', preset.quality == '4K' ? '20' : '23'),
+    };
     args.addAll([
       '-map',
-      '[vout]',
-      if (lastVideo != '[vout]') ...['-map', lastVideo],
+      lastVideo,
       '-map',
       '[aout]',
       '-c:v',
       'libx264',
       '-preset',
-      'medium',
+      encodeProfile,
       '-crf',
-      preset.quality == '4K' ? '20' : '23',
+      crf,
       '-r',
       '${preset.fps}',
       '-pix_fmt',
@@ -133,22 +160,27 @@ class FfmpegCommandBuilder {
       'title=Pocket Studio recap',
       outputPath,
     ]);
-
-    // Remove the stray logo map if no logo was used.
-    if (lastVideo == '[vout]') {
-      final finalArgs = <String>[];
-      var skipNext = false;
-      for (final a in args) {
-        if (skipNext) {
-          skipNext = false;
-          continue;
-        }
-        finalArgs.add(a);
-      }
-      return finalArgs;
-    }
     return args;
   }
+
+  /// Maps effect ids to real FFmpeg filters. Unsupported effects return null.
+  static String? effectFilter(String id, int w, int h, int fps) => switch (id) {
+    'zoom_in' => "zoompan=z='min(zoom+0.0015,1.5)':d=1:s=${w}x$h:fps=$fps",
+    'slow_zoom' => "zoompan=z='min(zoom+0.0006,1.3)':d=1:s=${w}x$h:fps=$fps",
+    'zoom_out' =>
+      "zoompan=z='if(lte(zoom,1.0),1.5,max(1.001,zoom-0.0015))':d=1:s=${w}x$h:fps=$fps",
+    'pan' =>
+      "zoompan=z='1.25':x='(iw-iw/zoom)*on/(25*$fps)':y='ih/2-(ih/zoom/2)':d=1:s=${w}x$h:fps=$fps",
+    'shake' => "crop=iw-16:ih-16:'8+8*sin(t*40)':'8+8*cos(t*33)',scale=$w:$h",
+    'flash' => "eq=brightness='if(lt(mod(t,2),0.1),0.7,0)'",
+    'motion_blur' => 'tmix=frames=4',
+    'grain' => 'noise=alls=12:allf=t',
+    'vignette' => 'vignette',
+    'color_grade' => 'eq=contrast=1.1:saturation=1.15',
+    'light_leak' => 'colorbalance=rs=.12:gs=.05:bs=-.05',
+    'glitch' || 'rgb_split' => 'chromashift=cbh=4:crh=-4',
+    _ => null,
+  };
 
   static String _num(double v) => v.toStringAsFixed(2);
 

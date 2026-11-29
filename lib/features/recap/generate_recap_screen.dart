@@ -860,8 +860,31 @@ class _PrimaryActions extends StatelessWidget {
   }
 }
 
-class _GeneratingCard extends StatelessWidget {
+class _GeneratingCard extends StatefulWidget {
   const _GeneratingCard();
+
+  @override
+  State<_GeneratingCard> createState() => _GeneratingCardState();
+}
+
+class _GeneratingCardState extends State<_GeneratingCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2600),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -870,14 +893,19 @@ class _GeneratingCard extends StatelessWidget {
       glow: true,
       child: Column(
         children: [
-          const SizedBox(
-            height: 30,
-            width: 30,
-            child: CircularProgressIndicator(strokeWidth: 3),
+          SizedBox(
+            height: 140,
+            width: double.infinity,
+            child: AnimatedBuilder(
+              animation: _ctrl,
+              builder: (context, _) => CustomPaint(
+                painter: _GenerationOrbitPainter(progress: _ctrl.value),
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
-            'Building your recap pipeline…',
+            'Generating recap…',
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w800,
             ),
@@ -890,10 +918,79 @@ class _GeneratingCard extends StatelessWidget {
               color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             ),
           ),
+          const SizedBox(height: 4),
         ],
       ),
     );
   }
+}
+
+/// Animated orbit / token-stream visual (WebGL-style feel) drawn with a
+/// CustomPainter while the pipeline is genuinely generating.
+class _GenerationOrbitPainter extends CustomPainter {
+  _GenerationOrbitPainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final maxR = size.height / 2 - 6;
+    final rings = 3;
+    final sweep = progress * 2 * 3.1415926;
+
+    for (var r = 0; r < rings; r++) {
+      final radius = maxR * (1 - r * 0.26);
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = Colors.white.withValues(alpha: 0.10 - r * 0.02),
+      );
+      // Orbiting node.
+      final angle = sweep * (r.isEven ? 1 : -1.4) + r * 1.7;
+      final nodePos = center + Offset.fromDirection(angle, radius) * 0.9;
+      final nodeColor = r == 0
+          ? const Color(0xFFA855F7)
+          : r == 1
+          ? const Color(0xFF3B82F6)
+          : const Color(0xFFE11D9A);
+      canvas.drawCircle(
+        nodePos,
+        10 - r.toDouble(),
+        Paint()
+          ..color = nodeColor.withValues(alpha: 0.25)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
+      canvas.drawCircle(
+        nodePos,
+        4.5 - r,
+        Paint()..color = nodeColor.withValues(alpha: 0.9),
+      );
+    }
+
+    // Sweeping arc.
+    final rect = Rect.fromCircle(center: center, radius: maxR * 0.9);
+    canvas.drawArc(
+      rect,
+      sweep,
+      1.1,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..shader = const SweepGradient(
+          colors: [Color(0x00A855F7), Color(0xFFA855F7)],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GenerationOrbitPainter old) =>
+      old.progress != progress;
 }
 
 class _PipelineIndicator extends StatelessWidget {

@@ -150,6 +150,20 @@ class TimelineController extends ChangeNotifier {
     _commit(TimelineEditor.applyFilter(_model, id, filter));
   }
 
+  /// Sets a clip's volume (0..1). 0 = muted.
+  void setClipVolume(String id, double volume) {
+    final clip = _model.clipById(id);
+    if (clip == null) return;
+    _commit(_model.upsert(clip.copyWith(volume: volume.clamp(0.0, 1.0))));
+  }
+
+  /// Applies a style/preset name (e.g. subtitle preset) to a clip.
+  void setClipStyle(String id, String style) {
+    final clip = _model.clipById(id);
+    if (clip == null) return;
+    _commit(_model.upsert(clip.copyWith(style: style)));
+  }
+
   void select(String? clipId) {
     if (_selectedClipId == clipId) return;
     _selectedClipId = clipId;

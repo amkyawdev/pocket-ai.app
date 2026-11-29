@@ -16,6 +16,8 @@ class TimelineClip {
     this.payload = '',
     this.filter = '',
     this.colorSeed = 0,
+    this.volume = 1.0,
+    this.style = '',
   });
 
   final String id;
@@ -33,6 +35,14 @@ class TimelineClip {
   /// Deterministic hue index for placeholder thumbnails.
   final int colorSeed;
 
+  /// Per-clip volume (0..1). Mute sets this to 0.
+  final double volume;
+
+  /// Style/preset name (e.g. subtitle preset, '' = default).
+  final String style;
+
+  bool get isMuted => volume <= 0.001;
+
   int get endMs => startMs + durationMs;
 
   TimelineClip copyWith({
@@ -41,6 +51,8 @@ class TimelineClip {
     int? durationMs,
     String? payload,
     String? filter,
+    double? volume,
+    String? style,
   }) => TimelineClip(
     id: id,
     type: type,
@@ -50,6 +62,8 @@ class TimelineClip {
     payload: payload ?? this.payload,
     filter: filter ?? this.filter,
     colorSeed: colorSeed,
+    volume: volume ?? this.volume,
+    style: style ?? this.style,
   );
 
   TimelineClip withId(String newId) => TimelineClip(
@@ -61,6 +75,8 @@ class TimelineClip {
     payload: payload,
     filter: filter,
     colorSeed: colorSeed,
+    volume: volume,
+    style: style,
   );
 
   Map<String, dynamic> toJson() => {
@@ -72,6 +88,8 @@ class TimelineClip {
     'payload': payload,
     'filter': filter,
     'colorSeed': colorSeed,
+    'volume': volume,
+    'style': style,
   };
 
   static TimelineClip fromJson(Map<String, dynamic> json) => TimelineClip(
@@ -86,6 +104,8 @@ class TimelineClip {
     payload: json['payload'] as String? ?? '',
     filter: json['filter'] as String? ?? '',
     colorSeed: json['colorSeed'] as int? ?? 0,
+    volume: (json['volume'] as num?)?.toDouble() ?? 1.0,
+    style: json['style'] as String? ?? '',
   );
 }
 

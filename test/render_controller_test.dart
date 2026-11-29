@@ -26,6 +26,10 @@ class RecordingRenderer implements svc.RenderService {
     List<String> effects = const [],
     int trimStartMs = 0,
     int trimEndMs = 0,
+    String? subtitlePath,
+    List<String> audioInputs = const [],
+    List<String> narrationPaths = const [],
+    String? logoPath,
   }) {
     trimStart = trimStartMs;
     trimEnd = trimEndMs;
