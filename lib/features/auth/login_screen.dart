@@ -57,10 +57,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
+                constraints: const BoxConstraints(maxWidth: 400),
                 child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -75,11 +75,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const Center(child: PsBrandMark(size: 48, borderRadius: 14)),
                 const SizedBox(height: 18),
                 const AuthSwitchTabs(selectedIndex: 1),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                const PsBrandTitle(),
+                const SizedBox(height: 6),
                 Text(
                   'Welcome back',
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineMedium?.copyWith(
+                  style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -179,23 +181,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   onPressed: auth.busy ? null : _submit,
                 ),
                 const SizedBox(height: 20),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'New to Pocket Studio? ',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.6,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => context.go('/auth/register'),
-                      child: const Text('Create account'),
-                    ),
-                  ],
+                PsButton.secondary(
+                  label: 'Create account',
+                  icon: Icons.person_add_alt_1_rounded,
+                  onPressed: () => context.go('/auth/register'),
                 ),
               ],
                 ),

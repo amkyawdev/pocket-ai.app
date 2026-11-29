@@ -33,6 +33,35 @@ class PsBrandMark extends StatelessWidget {
   }
 }
 
+/// Large, gradient-filled product title used on the auth screens.
+class PsBrandTitle extends StatelessWidget {
+  const PsBrandTitle({super.key, this.text = 'Recap Studio', this.fontSize = 36});
+
+  final String text;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.srcIn,
+      shaderCallback: (rect) => const LinearGradient(
+        colors: AppColors.gradientPrimary,
+      ).createShader(rect),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 0.5,
+          height: 1.05,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
+}
+
 /// Full brand lockup used in app bars and the auth screen.
 class PsBrand extends StatelessWidget {
   const PsBrand({super.key, this.markSize = 30, this.subtle = false});

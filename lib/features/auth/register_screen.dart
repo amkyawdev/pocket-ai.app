@@ -25,6 +25,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _obscure = true;
+  bool _waiting = false;
   String? _emailError;
   String? _nameError;
   String? _passwordError;
@@ -61,7 +62,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           displayName: _name.text.trim(),
         );
     if (ok) {
-      // Router redirects to the dashboard; an in-app verify banner is shown.
+      // Router redirects to the dashboard for a local/demo account.
+      return;
+    }
+    final err = (ref.read(authStateProvider).error ?? '');
+    final lower = err.toLowerCase();
+    if (lower.contains('approve') ||
+        lower.contains('pending') ||
+        err.contains('အတည်ပြု')) {
+      setState(() => _waiting = true);
     }
   }
 
@@ -70,16 +79,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final auth = ref.watch(authStateProvider);
     final theme = Theme.of(context);
 
+    if (_waiting) {
+      return _RegisterWaiting(onBack: () => context.go('/auth/login'));
+    }
+
     return AuthBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
+                constraints: const BoxConstraints(maxWidth: 400),
                 child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -94,11 +107,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 const Center(child: PsBrandMark(size: 48, borderRadius: 14)),
                 const SizedBox(height: 18),
                 const AuthSwitchTabs(selectedIndex: 0),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                const PsBrandTitle(),
+                const SizedBox(height: 6),
                 Text(
                   'Create your account',
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineMedium?.copyWith(
+                  style: theme.textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -225,25 +240,99 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   onPressed: auth.busy ? null : _submit,
                 ),
                 const SizedBox(height: 18),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'Already have an account? ',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.6,
-                        ),
+                Center(
+                  child: Tooltip(
+                    message: 'Back to login',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => context.go('/auth/login'),
+                      child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: PsBrandMark(size: 44, borderRadius: 12),
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => context.go('/auth/login'),
-                      child: const Text('Log in'),
-                    ),
-                  ],
+                  ),
                 ),
               ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown after registration when the backend requires admin approval
+/// (Telegram-gated). Nothing is logged in until the admin approves.
+class _RegisterWaiting extends StatelessWidget {
+  const _RegisterWaiting({required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AuthBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const PsBrandTitle(),
+                    const SizedBox(height: 24),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        color: theme.colorScheme.surface.withValues(alpha: 0.6),
+                        border: Border.all(
+                          color: AppColors.violet.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.hourglass_top_rounded,
+                            size: 42,
+                            color: AppColors.violetBright,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Admin အတည်ပြုမှုအား စောင့်ပါ',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Your account was submitted for approval. You can '
+                            'log in once the admin approves it via Telegram.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurface.withValues(
+                                alpha: 0.65,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    PsButton.secondary(
+                      label: 'Back to login',
+                      icon: Icons.arrow_back_rounded,
+                      onPressed: onBack,
+                    ),
+                  ],
                 ),
               ),
             ),
