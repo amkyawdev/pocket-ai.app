@@ -153,6 +153,11 @@ class RecapController extends StateNotifier<RecapState> {
   void setLanguage(String language) =>
       state = state.copyWith(language: language);
 
+  /// Replaces the current script (used by inline narration edits on the
+  /// Auto Recap live script stage).
+  void replaceScript(RecapScript script) =>
+      state = state.copyWith(script: script);
+
   /// Picks a local video/image file and imports it into the media area.
   Future<bool> pickLocalFile() async {
     final result = await FilePicker.platform.pickFiles(

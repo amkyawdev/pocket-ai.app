@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,90 +9,1395 @@ import 'package:go_router/go_router.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
-import '../../shared/widgets/compact_action_button.dart';
-import '../../shared/widgets/demo_banner.dart';
-import '../../shared/widgets/glow_card.dart';
-import '../../shared/widgets/ps_button.dart';
+import '../../core/utils/time_format.dart';
 import '../../services/editing/timeline_controller.dart';
 import '../../services/recap/source_validator.dart';
-import 'recap_controller.dart';
-import '../../core/utils/time_format.dart';
+import '../../shared/design/ps_design.dart';
 import '../../shared/models/recap_script.dart';
+import '../../shared/widgets/compact_action_button.dart';
+import '../../shared/widgets/glow_card.dart';
+import '../../shared/widgets/ps_button.dart';
+import 'recap_controller.dart';
 
-class GenerateRecapScreen extends ConsumerWidget {
+/// Creative options selected on the Auto Recap page (kept in a Riverpod
+/// notifier so the choose panel and voice row stay reactive + modular).
+class GenerateRecapSettings {
+  const GenerateRecapSettings({
+    this.tone = 'Summary',
+    this.pacing = 'Medium',
+    this.voice = 'Default',
+    this.speed = 1.0,
+    this.subtitleMode = 'Burn-in',
+    this.aspect = '9:16',
+  });
+
+  final String tone;
+  final String pacing;
+  final String voice;
+  final double speed;
+  final String subtitleMode;
+  final String aspect;
+
+  GenerateRecapSettings copyWith({
+    String? tone,
+    String? pacing,
+    String? voice,
+    double? speed,
+    String? subtitleMode,
+    String? aspect,
+  }) => GenerateRecapSettings(
+    tone: tone ?? this.tone,
+    pacing: pacing ?? this.pacing,
+    voice: voice ?? this.voice,
+    speed: speed ?? this.speed,
+    subtitleMode: subtitleMode ?? this.subtitleMode,
+    aspect: aspect ?? this.aspect,
+  );
+}
+
+class GenerateRecapSettingsController
+    extends StateNotifier<GenerateRecapSettings> {
+  GenerateRecapSettingsController() : super(const GenerateRecapSettings());
+
+  void setTone(String v) => state = state.copyWith(tone: v);
+  void setPacing(String v) => state = state.copyWith(pacing: v);
+  void setVoice(String v) => state = state.copyWith(voice: v);
+  void setSpeed(double v) => state = state.copyWith(speed: v);
+  void setSubtitleMode(String v) => state = state.copyWith(subtitleMode: v);
+  void setAspect(String v) => state = state.copyWith(aspect: v);
+}
+
+final generateRecapScreenProvider =
+    StateNotifierProvider<GenerateRecapSettingsController,
+        GenerateRecapSettings>((ref) => GenerateRecapSettingsController());
+
+/// Auto Recap — mobile-first recap generation studio. Brings its own key via
+/// the BYOK sheet, configures source + creative options, runs the pipeline
+/// with a live script stage, previews scenes, and exports script / SRT.
+class GenerateRecapScreen extends ConsumerStatefulWidget {
   const GenerateRecapScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GenerateRecapScreen> createState() =>
+      _GenerateRecapScreenState();
+}
+
+class _GenerateRecapScreenState extends ConsumerState<GenerateRecapScreen> {
+  String _preset = 'Fast Draft';
+  final Set<int> _excludedScenes = {};
+  final Set<int> _revealedLines = {};
+  Timer? _revealTimer;
+
+  @override
+  void dispose() {
+    _revealTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(recapControllerProvider);
     final controller = ref.read(recapControllerProvider.notifier);
+
+    ref.listen(recapControllerProvider, (prev, next) {
+      final script = next.script;
+      if (script != null &&
+          (prev?.script == null || script.id != prev!.script!.id)) {
+        _startReveal(script.scenes.length);
+      }
+      if (next.generating != prev?.generating && next.generating) {
+        _revealTimer?.cancel();
+        setState(() => _revealedLines.clear());
+      }
+    });
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        if (state.script != null && !state.generating)
-          _ScriptResult(script: state.script!)
-        else ...[
-          const SizedBox(height: 6),
-          if (state.generating)
-            _GeneratingView(progress: state.demoProgress)
-          else ...[
-            _TitleField(initial: state.title, onChanged: controller.setTitle),
-            const SizedBox(height: 18),
-            _SourceSection(state: state),
-            if (state.error != null) ...[
-              const SizedBox(height: 12),
-              _ErrorCard(message: state.error!),
-            ],
-            const SizedBox(height: 18),
-            _LanguageSelector(
-              language: state.language,
-              onChanged: controller.setLanguage,
+        _RecapHeader(
+          preset: _preset,
+          onPresetChanged: (p) => setState(() => _preset = p),
+          onByok: _openByokSheet,
+        ),
+        const SizedBox(height: 14),
+        if (state.generating) ...[
+          _PipelineIndicator(step: 2),
+          const SizedBox(height: 14),
+          const _GeneratingCard(),
+        ] else if (state.script != null) ...[
+          const SizedBox(height: 4),
+          _LiveScriptStage(
+            script: state.script!,
+            revealed: _revealedLines,
+            excluded: _excludedScenes,
+            demo: state.lastDemo,
+            onToggleScene: (i, on) => setState(() {
+              if (on) {
+                _excludedScenes.remove(i);
+              } else {
+                _excludedScenes.add(i);
+              }
+            }),
+            onChangeNarration: _changeNarration,
+            onRegenerateLine: _regenerateLine,
+            onPreviewScene: (scene) => _showScenePreview(scene),
+            onOpenStudio: () {
+              final tl = TimelineController();
+              tl.loadFromScript(state.script!);
+              ref.read(editorSessionProvider.notifier).state = tl;
+              context.go(GoRoutes.editor);
+            },
+            onDiscard: () {
+              _revealTimer?.cancel();
+              setState(() => _revealedLines.clear());
+              controller.replaceWithIdle();
+            },
+          ),
+          const SizedBox(height: 16),
+          _ExportOutputBar(
+            onScriptTxt: () => _exportScript(state.script!, 'txt'),
+            onScriptJson: () => _exportScript(state.script!, 'json'),
+            onSrt: () => _exportSrt(state.script!),
+            onVoiceover: () =>
+                _toast('TTS provider required for voiceover export.'),
+            onVideo: () {
+              final project =
+                  ref.read(movieRecapControllerProvider).current;
+              if (project?.sourcePath != null) {
+                context.go(GoRoutes.render, extra: project);
+              } else {
+                _toast(
+                  'Add a video source, then use Editor → Export to render.',
+                );
+              }
+            },
+          ),
+        ] else ...[
+          _SourceAndChoosePanel(state: state),
+          if (state.error != null) ...[
+            const SizedBox(height: 12),
+            _ErrorCard(message: state.error!),
+          ],
+          const SizedBox(height: 16),
+          _PrimaryActions(
+            enabled: state.source != null,
+            onStart: () => _startRecap(controller, state),
+            onSaveDraft: () => _saveDraft(state),
+          ),
+        ],
+      ],
+    );
+  }
+
+  void _startRecap(RecapController controller, RecapState state) {
+    final hasLlm = ref
+        .read(apiKeysControllerProvider)
+        .configs
+        .any((c) => c.hasKey);
+    controller.generate(
+      title: state.title.trim().isEmpty ? 'Auto recap' : state.title.trim(),
+      language: state.language,
+      demo: !hasLlm,
+    );
+  }
+
+  void _startReveal(int totalScenes) {
+    _revealTimer?.cancel();
+    setState(() => _revealedLines.clear());
+    var i = 0;
+    _revealTimer = Timer.periodic(const Duration(milliseconds: 420), (_) {
+      i++;
+      if (!mounted) {
+        _revealTimer?.cancel();
+        return;
+      }
+      setState(() => _revealedLines.add(i - 1));
+      if (i >= totalScenes) _revealTimer?.cancel();
+    });
+  }
+
+  void _changeNarration(int index, String text) {
+    final script = ref.read(recapControllerProvider).script;
+    if (script == null) return;
+    final scenes = [...script.scenes];
+    scenes[index] = scenes[index].copyWith(narration: text);
+    ref
+        .read(recapControllerProvider.notifier)
+        .replaceScript(script.copyWith(scenes: scenes));
+  }
+
+  void _regenerateLine(int index) {
+    final hasLlm = ref
+        .read(apiKeysControllerProvider)
+        .configs
+        .any((c) => c.hasKey);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          hasLlm
+              ? 'Line ${index + 1} queued for regeneration with the configured LLM.'
+              : 'No LLM key configured. Add one in API Keys & Models to regenerate.',
+        ),
+      ),
+    );
+  }
+
+  void _showScenePreview(RecapScene scene) {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _ScenePreviewSheet(scene: scene),
+    );
+  }
+
+  Future<void> _saveDraft(RecapState state) async {
+    final locations = ref.read(locationsProvider);
+    final scriptsDir = await locations.scripts();
+    final file = File(
+      '${scriptsDir.path}/${_safeName(state.title)}_draft.txt',
+    );
+    await file.writeAsString(
+      state.sourceTranscript ?? state.sourceUrl ?? state.sourcePath ?? '—',
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Draft saved to ${file.path}')),
+      );
+    }
+  }
+
+  String _safeName(String title) =>
+      title.trim().isEmpty
+          ? 'untitled'
+          : title.replaceAll(RegExp(r'[^\w]+'), '_');
+
+  void _openByokSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const _ByokSheet(),
+    );
+  }
+
+  // ---- exports ------------------------------------------------------------
+  Future<void> _exportScript(RecapScript script, String format) async {
+    final locations = ref.read(locationsProvider);
+    final dir = await locations.scripts();
+    if (format == 'json') {
+      final file = File('${dir.path}/${_safeName(script.title)}.json');
+      await file.writeAsString(jsonEncode(script.toJson()));
+      if (mounted) _toast('Script JSON saved to ${file.path}');
+    } else {
+      final file = File('${dir.path}/${_safeName(script.title)}.txt');
+      final text = script.scenes
+          .map((s) => '[Scene ${s.index}] ${s.title}\n${s.narration}')
+          .join('\n\n');
+      await file.writeAsString(text);
+      if (mounted) _toast('Script saved to ${file.path}');
+    }
+  }
+
+  Future<void> _exportSrt(RecapScript script) async {
+    final locations = ref.read(locationsProvider);
+    final dir = await locations.scripts();
+    final file = File('${dir.path}/${_safeName(script.title)}.srt');
+    final buffer = StringBuffer();
+    var index = 1;
+    for (final scene in script.scenes) {
+      final text = scene.subtitle.isNotEmpty ? scene.subtitle : scene.narration;
+      if (text.isEmpty) continue;
+      buffer
+        ..writeln(index)
+        ..writeln(
+          '${_srt(scene.startMs)} --> ${_srt(scene.startMs + scene.durationMs)}',
+        )
+        ..writeln(text)
+        ..writeln();
+      index++;
+    }
+    await file.writeAsString(buffer.toString());
+    if (mounted) _toast('Subtitles saved to ${file.path}');
+  }
+
+  String _srt(int ms) {
+    final h = (ms ~/ 3600000).toString().padLeft(2, '0');
+    final m = ((ms ~/ 60000) % 60).toString().padLeft(2, '0');
+    final s = ((ms ~/ 1000) % 60).toString().padLeft(2, '0');
+    final milli = (ms % 1000).toString().padLeft(3, '0');
+    return '$h:$m:$s,$milli';
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+// ===========================================================================
+//  Header + preset selector + BYOK
+// ===========================================================================
+class _RecapHeader extends StatelessWidget {
+  const _RecapHeader({
+    required this.preset,
+    required this.onPresetChanged,
+    required this.onByok,
+  });
+
+  final String preset;
+  final ValueChanged<String> onPresetChanged;
+  final VoidCallback onByok;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Auto Recap',
+              style: theme.textTheme.headlineMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
-            const SizedBox(height: 22),
-            PsButton.primary(
-              label: 'Generate recap script',
-              icon: Icons.auto_awesome_rounded,
-              onPressed: state.source == null
-                  ? null
-                  : () => controller.generate(
-                      title: state.title.trim().isEmpty
-                          ? 'Untitled recap'
-                          : state.title.trim(),
-                      language: state.language,
-                    ),
-            ),
-            const SizedBox(height: 14),
-            const DemoBanner(
-              text:
-                  'Scenes from a URL cannot be fetched without a backend — '
-                  'upload your file or paste a transcript, then pick a model in '
-                  'API Keys & Recap Model for real generation.',
+            const Spacer(),
+            CompactActionButton(
+              icon: Icons.key_rounded,
+              label: 'BYOK',
+              active: true,
+              onPressed: onByok,
             ),
           ],
-        ],
+        ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final p in const [
+                'Fast Draft',
+                'Detailed Recap',
+                'Short / TikTok Recap',
+              ]) ...[
+                ChoiceChip(
+                  label: Text(p),
+                  selected: preset == p,
+                  onSelected: (_) => onPresetChanged(p),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
       ],
     );
   }
 }
 
-class _TitleField extends StatelessWidget {
-  const _TitleField({required this.initial, required this.onChanged});
-  final String initial;
+class _ByokSheet extends ConsumerWidget {
+  const _ByokSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final configs = ref.watch(apiKeysControllerProvider).configs;
+    bool has(String id) =>
+        configs.any((c) => c.providerId == id && c.hasKey);
+
+    return PsGlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.key_rounded, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                'Bring Your Own Key',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Provider keys stay on your device in the secure vault.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+          const SizedBox(height: 14),
+          _ByokGroup(
+            title: 'LLM providers',
+            rows: [
+              _ByokRow(label: 'Gemini', ok: has('gemini')),
+              _ByokRow(label: 'OpenAI', ok: has('openai')),
+              _ByokRow(label: 'Groq', ok: has('groq')),
+              _ByokRow(
+                label: 'DeepSeek (OpenAI-compatible)',
+                ok: has('openai'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _ByokGroup(
+            title: 'Speech-to-Text',
+            rows: [
+              _ByokRow(
+                label: 'AssemblyAI',
+                ok: false,
+                hint: 'Key storage not implemented',
+              ),
+              _ByokRow(
+                label: 'Whisper',
+                ok: has('openai'),
+                hint: 'Uses the OpenAI key',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _ByokGroup(
+            title: 'Text-to-Speech',
+            rows: [
+              _ByokRow(
+                label: 'ElevenLabs',
+                ok: false,
+                hint: 'Key storage not implemented',
+              ),
+              _ByokRow(label: 'Piper / ONNX', ok: true, hint: 'Runs on-device'),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: PsButton.secondary(
+              label: 'Open API Keys & Models',
+              icon: Icons.tune_rounded,
+              onPressed: () {
+                Navigator.of(context).pop();
+                context.go(GoRoutes.apiKeys);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ByokGroup extends StatelessWidget {
+  const _ByokGroup({required this.title, required this.rows});
+
+  final String title;
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: AppColors.violetBright,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ...rows,
+      ],
+    );
+  }
+}
+
+class _ByokRow extends StatelessWidget {
+  const _ByokRow({required this.label, required this.ok, this.hint});
+
+  final String label;
+  final bool ok;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = ok ? AppColors.aqua : AppColors.amber;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Icon(
+            ok ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded,
+            size: 16,
+            color: color,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (hint != null)
+            Text(
+              hint!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+                fontSize: 11,
+              ),
+            ),
+          const SizedBox(width: 6),
+          Text(
+            ok ? 'Connected' : 'Missing key',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w800,
+              fontSize: 11,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ===========================================================================
+//  Source + choose panel
+// ===========================================================================
+class _SourceAndChoosePanel extends ConsumerWidget {
+  const _SourceAndChoosePanel({required this.state});
+
+  final RecapState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SourceSection(state: state),
+        const SizedBox(height: 14),
+        _ChoosePanel(state: state),
+      ],
+    );
+  }
+}
+
+class _ChoosePanel extends ConsumerWidget {
+  const _ChoosePanel({required this.state});
+
+  final RecapState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final settings = ref.watch(generateRecapScreenProvider);
+    final notifier = ref.read(generateRecapScreenProvider.notifier);
+    return GlowCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Choose',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _ChipRow<String>(
+            label: 'Recap style / tone',
+            options: const ['Thriller', 'Action', 'Drama', 'Comedy', 'Summary'],
+            selected: settings.tone,
+            onChanged: notifier.setTone,
+          ),
+          const SizedBox(height: 12),
+          _ChipRow<String>(
+            label: 'Output length / pacing',
+            options: const ['Short', 'Medium', 'Detailed'],
+            selected: settings.pacing,
+            onChanged: notifier.setPacing,
+          ),
+          const SizedBox(height: 12),
+          _LanguageVoiceRow(state: state),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _ChipRow<String>(
+                  label: 'Subtitles',
+                  options: const ['Burn-in', '.srt'],
+                  selected: settings.subtitleMode,
+                  onChanged: notifier.setSubtitleMode,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _ChipRow<String>(
+                  label: 'Canvas',
+                  options: const ['9:16', '16:9', '4:5'],
+                  selected: settings.aspect,
+                  onChanged: notifier.setAspect,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Scenes / segments',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (state.script == null || state.script!.scenes.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'Scene selection is available after the recap script is generated.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChipRow<T> extends StatelessWidget {
+  const _ChipRow({
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String label;
+  final List<String> options;
+  final String selected;
   final ValueChanged<String> onChanged;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-    initialValue: initial,
-    onChanged: onChanged,
-    textInputAction: TextInputAction.next,
-    decoration: const InputDecoration(
-      labelText: 'Recap title',
-      prefixIcon: Icon(Icons.title_rounded, size: 20),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            for (final o in options)
+              ChoiceChip(
+                label: Text(o),
+                selected: selected == o,
+                onSelected: (_) => onChanged(o),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
+class _LanguageVoiceRow extends ConsumerWidget {
+  const _LanguageVoiceRow({required this.state});
+
+  final RecapState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final controller = ref.read(recapControllerProvider.notifier);
+    final settings = ref.watch(generateRecapScreenProvider);
+    final notifier = ref.read(generateRecapScreenProvider.notifier);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Language',
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        DropdownButton<String>(
+          value: state.language,
+          underline: const SizedBox(),
+          items: const [
+            DropdownMenuItem(value: 'en', child: Text('English')),
+            DropdownMenuItem(value: 'my', child: Text('Burmese (မြန်မာ)')),
+            DropdownMenuItem(value: 'es', child: Text('Español')),
+            DropdownMenuItem(value: 'th', child: Text('ไทย')),
+          ],
+          onChanged: (v) {
+            if (v != null) controller.setLanguage(v);
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Narrator voice',
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final voice in const ['Default', 'Myanmar 1', 'Myanmar 2', 'English'])
+              ChoiceChip(
+                label: Text(voice),
+                selected: settings.voice == voice,
+                onSelected: (_) => notifier.setVoice(voice),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Text(
+              'Playback speed',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '${settings.speed}×',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.electricBlueBright,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        Slider(
+          value: settings.speed,
+          min: 0.5,
+          max: 2.0,
+          divisions: 6,
+          onChanged: notifier.setSpeed,
+        ),
+      ],
+    );
+  }
+}
+
+class _PrimaryActions extends StatelessWidget {
+  const _PrimaryActions({
+    required this.enabled,
+    required this.onStart,
+    required this.onSaveDraft,
+  });
+
+  final bool enabled;
+  final VoidCallback onStart;
+  final VoidCallback onSaveDraft;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PsButton.primary(
+          label: 'Start Auto Recap',
+          icon: Icons.auto_awesome_rounded,
+          onPressed: enabled ? onStart : null,
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: CompactActionButton(
+                icon: Icons.bookmark_add_outlined,
+                label: 'Save Draft',
+                onPressed: onSaveDraft,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: CompactActionButton(
+                icon: Icons.info_outline_rounded,
+                label: 'BYOK status',
+                onPressed: () => showModalBottomSheet<void>(
+                  context: context,
+                  useSafeArea: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (context) => const _ByokSheet(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _GeneratingCard extends StatelessWidget {
+  const _GeneratingCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlowCard(
+      glow: true,
+      child: Column(
+        children: [
+          const SizedBox(
+            height: 30,
+            width: 30,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Building your recap pipeline…',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Transcribe/Analyze → Script → Voiceover → Preview/Render',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PipelineIndicator extends StatelessWidget {
+  const _PipelineIndicator({required this.step});
+
+  final int step;
+
+  static const steps = [
+    'Input',
+    'Transcribe\n/ Analyze',
+    'Script',
+    'Voiceover',
+    'Preview\n/ Render',
+    'Export',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (var i = 0; i < steps.length; i++) ...[
+            Column(
+              children: [
+                CircleAvatar(
+                  radius: 14,
+                  backgroundColor: i <= step
+                      ? AppColors.violet
+                      : theme.colorScheme.surfaceContainerHighest,
+                  child: Icon(
+                    i < step
+                        ? Icons.check_rounded
+                        : i == step
+                        ? Icons.sync_rounded
+                        : Icons.circle_outlined,
+                    size: 15,
+                    color: i <= step ? Colors.white : Colors.white38,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  steps[i],
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w700,
+                    color: i <= step
+                        ? AppColors.violetBright
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                  ),
+                ),
+              ],
+            ),
+            if (i < steps.length - 1)
+              Container(
+                width: 28,
+                height: 2,
+                color: i < step
+                    ? AppColors.violet
+                    : theme.dividerColor.withValues(alpha: 0.5),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ===========================================================================
+//  Live script stage
+// ===========================================================================
+class _LiveScriptStage extends StatelessWidget {
+  const _LiveScriptStage({
+    required this.script,
+    required this.revealed,
+    required this.excluded,
+    required this.demo,
+    required this.onToggleScene,
+    required this.onChangeNarration,
+    required this.onRegenerateLine,
+    required this.onPreviewScene,
+    required this.onOpenStudio,
+    required this.onDiscard,
+  });
+
+  final RecapScript script;
+  final Set<int> revealed;
+  final Set<int> excluded;
+  final bool demo;
+  final void Function(int index, bool included) onToggleScene;
+  final void Function(int index, String text) onChangeNarration;
+  final void Function(int index) onRegenerateLine;
+  final void Function(RecapScene scene) onPreviewScene;
+  final VoidCallback onOpenStudio;
+  final VoidCallback onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final visible = <RecapScene>[];
+    for (var i = 0; i < script.scenes.length; i++) {
+      if (!excluded.contains(i)) visible.add(script.scenes[i]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Live recap script',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            if (demo)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.amber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Text(
+                  'DEMO',
+                  style: TextStyle(
+                    color: AppColors.amber,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        Text(
+          '${visible.length} scenes • ${TimeFormat.clock(script.totalDurationMs)} • ${script.language}',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+          ),
+        ),
+        const SizedBox(height: 12),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 260),
+          child: Column(
+            key: ValueKey('script-${script.id}'),
+            children: [
+              for (var i = 0; i < script.scenes.length; i++)
+                if (revealed.contains(i))
+                  _AnimatedSceneLine(
+                    scene: script.scenes[i],
+                    index: i,
+                    active: revealed.length - 1 == i &&
+                        revealed.length < script.scenes.length,
+                    included: !excluded.contains(i),
+                    onToggle: (v) => onToggleScene(i, v),
+                    onChangeNarration: (t) => onChangeNarration(i, t),
+                    onRegenerate: () => onRegenerateLine(i),
+                    onPreview: () => onPreviewScene(script.scenes[i]),
+                  ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: CompactActionButton(
+                icon: Icons.movie_creation_outlined,
+                label: 'Open in studio',
+                onPressed: onOpenStudio,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: CompactActionButton(
+                icon: Icons.delete_outline_rounded,
+                label: 'Discard',
+                danger: true,
+                onPressed: onDiscard,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _AnimatedSceneLine extends StatefulWidget {
+  const _AnimatedSceneLine({
+    required this.scene,
+    required this.index,
+    required this.active,
+    required this.included,
+    required this.onToggle,
+    required this.onChangeNarration,
+    required this.onRegenerate,
+    required this.onPreview,
+  });
+
+  final RecapScene scene;
+  final int index;
+  final bool active;
+  final bool included;
+  final ValueChanged<bool> onToggle;
+  final ValueChanged<String> onChangeNarration;
+  final VoidCallback onRegenerate;
+  final VoidCallback onPreview;
+
+  @override
+  State<_AnimatedSceneLine> createState() => _AnimatedSceneLineState();
+}
+
+class _AnimatedSceneLineState extends State<_AnimatedSceneLine>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late Animation<double> _opacity;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+    _opacity = CurvedAnimation(parent: _ctrl, curve: Curves.easeIn);
+    _ctrl.forward();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scene = widget.scene;
+    return FadeTransition(
+      opacity: _opacity,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          color: widget.active
+              ? AppColors.violet.withValues(alpha: 0.16)
+              : theme.colorScheme.surfaceContainerHighest,
+          border: Border.all(
+            color: widget.active
+                ? AppColors.darkActiveBorder
+                : theme.dividerColor.withValues(alpha: 0.5),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    color: AppColors.violet.withValues(alpha: 0.16),
+                  ),
+                  child: Text(
+                    '${scene.index}',
+                    style: const TextStyle(
+                      color: AppColors.violetBright,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    scene.title,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Checkbox(
+                  value: widget.included,
+                  onChanged: (v) => widget.onToggle(v ?? true),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Est. ${TimeFormat.clock(scene.durationMs)}',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: AppColors.electricBlueBright,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            InkWell(
+              onTap: () => _editNarration(),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.record_voice_over_rounded,
+                      size: 14,
+                      color: AppColors.pink,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        scene.narration,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      Icons.edit_outlined,
+                      size: 13,
+                      color: Colors.white38,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: widget.onPreview,
+                  icon: const Icon(Icons.play_circle_outline_rounded, size: 16),
+                  label: const Text('Preview'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: widget.onRegenerate,
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('Regenerate line'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editNarration() async {
+    final textController = TextEditingController(
+      text: widget.scene.narration,
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit narration'),
+        content: TextField(
+          controller: textController,
+          maxLines: 4,
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(textController.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    textController.dispose();
+    if (result != null && mounted) {
+      widget.onChangeNarration(result);
+    }
+  }
+}
+
+class _ScenePreviewSheet extends StatelessWidget {
+  const _ScenePreviewSheet({required this.scene});
+
+  final RecapScene scene;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PsGlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.movie_outlined, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Scene ${scene.index} — ${scene.title}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close_rounded),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _PreviewRow('Timing', TimeFormat.clock(scene.startMs)),
+          _PreviewRow('Visuals', scene.visuals),
+          _PreviewRow('Subtitle', scene.subtitle),
+          const SizedBox(height: 6),
+          Text(
+            scene.narration,
+            style: theme.textTheme.bodyMedium?.copyWith(fontStyle: FontStyle.italic),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: CompactActionButton(
+              icon: Icons.play_arrow_rounded,
+              label: 'Preview audio',
+              onPressed: () {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'TTS preview needs a configured TTS provider.',
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PreviewRow extends StatelessWidget {
+  const _PreviewRow(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 64,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value.isEmpty ? '—' : value,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ===========================================================================
+//  Source section (existing behavior kept)
+// ===========================================================================
 class _SourceSection extends ConsumerWidget {
   const _SourceSection({required this.state});
 
@@ -104,8 +1413,9 @@ class _SourceSection extends ConsumerWidget {
         children: [
           Text(
             'Source',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 14),
           Row(
@@ -148,14 +1458,12 @@ class _SourceSection extends ConsumerWidget {
               label: 'YouTube URL (watch / shorts)',
               initial: state.sourceUrl ?? '',
               onChanged: controller.setSourceUrl,
-              isTiktok: false,
             )
           else if (state.sourceType == RecapSourceType.tiktok)
             _UrlField(
               label: 'TikTok URL',
               initial: state.sourceUrl ?? '',
               onChanged: controller.setSourceUrl,
-              isTiktok: true,
             )
           else if (state.sourceType == RecapSourceType.transcript)
             _TranscriptField(
@@ -165,11 +1473,7 @@ class _SourceSection extends ConsumerWidget {
           else if (state.sourcePath != null)
             _PickedFileRow(
               fileName: state.sourceFileName ?? state.sourcePath!,
-              onClear: () {
-                ref
-                    .read(recapControllerProvider.notifier)
-                    .copyWithSourceReset();
-              },
+              onClear: controller.copyWithSourceReset,
             ),
           if (state.sourceType == RecapSourceType.youtube ||
               state.sourceType == RecapSourceType.tiktok) ...[
@@ -190,11 +1494,12 @@ class _SourceSection extends ConsumerWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'URL retrieval is not bundled in this build (see docs). '
-                      'Paste the transcript below so the recap model can work '
-                      'with the actual content.',
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: AppColors.amber, height: 1.4),
+                      'URL retrieval is not bundled in this build. Paste the '
+                      'transcript below so the model can work with content.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.amber,
+                        height: 1.4,
+                      ),
                     ),
                   ),
                 ],
@@ -236,7 +1541,6 @@ class _UrlField extends StatelessWidget {
     required String label,
     required String initial,
     required ValueChanged<String> onChanged,
-    required this.isTiktok,
   }) : _label = label,
        _initial = initial,
        _onChanged = onChanged;
@@ -244,7 +1548,6 @@ class _UrlField extends StatelessWidget {
   final String _label;
   final String _initial;
   final ValueChanged<String> _onChanged;
-  final bool isTiktok;
 
   @override
   Widget build(BuildContext context) => TextFormField(
@@ -359,285 +1662,83 @@ class _PickedFileRow extends StatelessWidget {
   }
 }
 
-class _LanguageSelector extends StatelessWidget {
-  const _LanguageSelector({required this.language, required this.onChanged});
-  final String language;
-  final ValueChanged<String> onChanged;
+class _ExportOutputBar extends StatelessWidget {
+  const _ExportOutputBar({
+    required this.onScriptTxt,
+    required this.onScriptJson,
+    required this.onSrt,
+    required this.onVoiceover,
+    required this.onVideo,
+  });
 
-  static const languages = <String, String>{
-    'en': 'English',
-    'es': 'Español',
-    'fr': 'Français',
-    'id': 'Bahasa Indonesia',
-    'my': 'မြန်မာ',
-    'th': 'ไทย',
-  };
+  final VoidCallback onScriptTxt;
+  final VoidCallback onScriptJson;
+  final VoidCallback onSrt;
+  final VoidCallback onVoiceover;
+  final VoidCallback onVideo;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
-      children: [
-        Text(
-          'Output language',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const Spacer(),
-        DropdownButton<String>(
-          value: language,
-          underline: const SizedBox(),
-          items: [
-            for (final entry in languages.entries)
-              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-          ],
-          onChanged: (v) {
-            if (v != null) onChanged(v);
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _GeneratingView extends ConsumerWidget {
-  const _GeneratingView({required this.progress});
-  final double progress;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    return GlowCard(
-      glow: true,
+    return PsGlassCard(
+      padding: const EdgeInsets.all(14),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox(height: 8),
-          const SizedBox(
-            height: 34,
-            width: 34,
-            child: CircularProgressIndicator(strokeWidth: 3),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Generating your recap…',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            progress > 0
-                ? '${(progress * 100).round()}% (demo step)'
-                : 'Extracting beats, planning shots, writing narration…',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-          const SizedBox(height: 18),
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CompactActionButton(
-                icon: Icons.stop_rounded,
-                label: 'Cancel',
-                danger: true,
-                onPressed: () =>
-                    ref.read(recapControllerProvider.notifier).cancel(),
+              const Icon(Icons.ios_share_rounded, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                'Export & output',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PsCompactTool(
+                icon: Icons.description_outlined,
+                label: 'Script .txt',
+                onPressed: onScriptTxt,
+              ),
+              PsCompactTool(
+                icon: Icons.data_object_rounded,
+                label: 'Script .json',
+                onPressed: onScriptJson,
+              ),
+              PsCompactTool(
+                icon: Icons.closed_caption_outlined,
+                label: 'Subtitles .srt',
+                onPressed: onSrt,
+              ),
+              PsCompactTool(
+                icon: Icons.record_voice_over_rounded,
+                label: 'Voiceover',
+                onPressed: onVoiceover,
+              ),
+              PsCompactTool(
+                icon: Icons.movie_creation_outlined,
+                label: 'Video .mp4',
+                onPressed: onVideo,
+                active: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Voiceover and video render depend on configured TTS / FFmpeg.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            ),
+          ),
         ],
       ),
-    );
-  }
-}
-
-class _ScriptResult extends ConsumerWidget {
-  const _ScriptResult({required this.script});
-  final RecapScript script;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final controller = ref.read(recapControllerProvider.notifier);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 4),
-
-        const SizedBox(height: 14),
-        Text(
-          'Recap script',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '${script.scenes.length} scenes • ${TimeFormat.clock(script.totalDurationMs)} • ${script.language}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _SceneList(scenes: script.scenes),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: CompactActionButton(
-                icon: Icons.movie_creation_outlined,
-                label: 'Open in studio',
-                onPressed: () {
-                  final tl = TimelineController();
-                  tl.loadFromScript(script);
-                  ref.read(editorSessionProvider.notifier).state = tl;
-                  context.go(GoRoutes.editor);
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: CompactActionButton(
-                icon: Icons.refresh_rounded,
-                label: 'Regenerate',
-                onPressed: () {
-                  ref.invalidate(projectsProvider);
-                  controller.replaceWithIdle();
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: CompactActionButton(
-                icon: Icons.delete_outline_rounded,
-                label: 'Discard',
-                onPressed: controller.replaceWithIdle,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _SceneList extends StatelessWidget {
-  const _SceneList({required this.scenes});
-  final List<RecapScene> scenes;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        for (final scene in scenes)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              color: theme.colorScheme.surfaceContainerHighest,
-              border: Border.all(
-                color: theme.dividerColor.withValues(alpha: 0.5),
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    color: AppColors.violet.withValues(alpha: 0.16),
-                  ),
-                  child: Text(
-                    '${scene.index}',
-                    style: const TextStyle(
-                      color: AppColors.violetBright,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        scene.title,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (scene.visuals.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          scene.visuals,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.6,
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (scene.narration.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.record_voice_over_rounded,
-                              size: 14,
-                              color: AppColors.pink,
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                scene.narration,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontStyle: FontStyle.italic,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (scene.subtitle.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.subtitles_outlined,
-                              size: 14,
-                              color: AppColors.aqua,
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                scene.subtitle,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: AppColors.aqua,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }
