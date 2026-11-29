@@ -13,7 +13,9 @@ import '../../core/utils/time_format.dart';
 import '../../services/editing/timeline_controller.dart';
 import '../../services/recap/source_validator.dart';
 import '../../shared/design/ps_design.dart';
+import '../../data/subtitles/srt_parser.dart';
 import '../../shared/models/recap_script.dart';
+import '../../shared/models/subtitle.dart';
 import '../../shared/widgets/compact_action_button.dart';
 import '../../shared/widgets/glow_card.dart';
 import '../../shared/widgets/ps_button.dart';
@@ -172,6 +174,8 @@ class _GenerateRecapScreenState extends ConsumerState<GenerateRecapScreen> {
               }
             },
           ),
+          const SizedBox(height: 16),
+          _RecapWorkflowOutputs(script: state.script!),
         ] else ...[
           _SourceAndChoosePanel(state: state),
           if (state.error != null) ...[
@@ -1850,6 +1854,196 @@ class _ErrorCard extends StatelessWidget {
             child: Text(
               message,
               style: const TextStyle(color: AppColors.danger, fontSize: 13.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+/// AI Recap workflow outputs: download SRT, translate to Myanmar SRT, and the
+/// TTS voice picker (6 Myanmar voices). AI steps use the configured API key.
+class _RecapWorkflowOutputs extends ConsumerStatefulWidget {
+  const _RecapWorkflowOutputs({required this.script});
+
+  final RecapScript script;
+
+  @override
+  ConsumerState<_RecapWorkflowOutputs> createState() =>
+      _RecapWorkflowOutputsState();
+}
+
+class _RecapWorkflowOutputsState
+    extends ConsumerState<_RecapWorkflowOutputs> {
+  static const _voices = <String>[
+    'Thiha',
+    'Mya Mya',
+    'Kyaw Kyaw',
+    'Su Su',
+    'Nandar',
+    'Aung Aung',
+  ];
+
+  String _voice = _voices.first;
+  bool _busy = false;
+
+  SubtitleDocument _doc() {
+    final cues = <SubtitleCue>[];
+    var i = 1;
+    for (final s in widget.script.scenes) {
+      final text = s.subtitle.isNotEmpty ? s.subtitle : s.narration;
+      if (text.trim().isEmpty) continue;
+      cues.add(
+        SubtitleCue(
+          index: i,
+          startMs: s.startMs,
+          endMs: s.startMs + s.durationMs,
+          text: text,
+        ),
+      );
+      i++;
+    }
+    return SubtitleDocument(
+      cues: cues,
+      title: widget.script.title,
+      language: widget.script.language,
+    );
+  }
+
+  Future<void> _save({required bool translate}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      var doc = _doc();
+      if (doc.cues.isEmpty) {
+        _toast('No subtitle text yet — generate the script first.');
+        return;
+      }
+      if (translate) {
+        doc = await ref
+            .read(translationServiceProvider)
+            .translate(doc, toLanguage: 'my');
+      }
+      final dir = await ref.read(locationsProvider).scripts();
+      final name = widget.script.title.replaceAll(RegExp(r'[^\w]+'), '_');
+      final file = File('${dir.path}/${name}${translate ? '_my' : ''}.srt');
+      await file.writeAsString(
+        SrtParser.serialize(doc, useTranslation: translate),
+      );
+      _toast('Saved ${file.path}');
+    } catch (e) {
+      _toast(
+        translate ? 'Translation failed: $e' : 'Could not save SRT: $e',
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _tts(String fmt) {
+    _toast(
+      'TTS ($fmt) with voice "$_voice" needs a configured TTS provider — '
+      'not wired yet.',
+    );
+  }
+
+  void _toast(String message) => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(message)),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PsGlassCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.account_tree_outlined,
+                size: 18,
+                color: AppColors.violetBright,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'AI Recap outputs',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Study → Subtitles → Myanmar translate → TTS. AI steps use your '
+            'configured API key.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PsCompactTool(
+                icon: Icons.download_rounded,
+                label: 'Download SRT',
+                onPressed: _busy ? null : () => _save(translate: false),
+              ),
+              PsCompactTool(
+                icon: Icons.translate_rounded,
+                label: _busy ? 'Translating…' : 'Translate → Myanmar',
+                onPressed: _busy ? null : () => _save(translate: true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'TTS — Myanmar voices',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final v in _voices)
+                ChoiceChip(
+                  label: Text(v),
+                  selected: _voice == v,
+                  onSelected: (_) => setState(() => _voice = v),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              PsCompactTool(
+                icon: Icons.audiotrack_rounded,
+                label: 'Download WAV',
+                onPressed: () => _tts('WAV'),
+              ),
+              PsCompactTool(
+                icon: Icons.audiotrack_rounded,
+                label: 'Download MP3',
+                onPressed: () => _tts('MP3'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'TTS needs a configured TTS provider (ElevenLabs / on-device).',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
         ],
