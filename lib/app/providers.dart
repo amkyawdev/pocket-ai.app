@@ -14,14 +14,22 @@ import '../data/auth/auth_repository.dart';
 import '../data/auth/cloudflare_auth_repository.dart';
 import '../data/movie_recap/movie_recap_repository.dart';
 import '../data/projects/project_repository.dart';
+import '../data/render_history/render_history_repository.dart';
 import '../data/subtitles/subtitle_repository.dart';
 import '../data/tts/tts_repository.dart';
 import '../features/api_keys/api_keys_controller.dart';
+import '../features/hf/hf_translation_controller.dart';
+import '../features/hf/hf_tts_controller.dart';
+import '../features/media_engine/media_engine_controller.dart';
 import '../features/movie_recap/movie_recap_controller.dart';
 import '../features/recap/recap_controller.dart';
 import '../features/render/render_controller.dart';
 import '../features/subtitles/subtitles_controller.dart';
 import '../services/editing/timeline_controller.dart';
+import '../services/hf/hf_client.dart';
+import '../services/hf/hf_translation_service.dart';
+import '../services/hf/hf_tts_service.dart';
+import '../services/media_engine/media_engine_channel.dart';
 import '../services/recap/recap_service.dart';
 import '../services/render/ffmpeg_render_service.dart';
 import '../services/render/render_service.dart' hide RenderController;
@@ -29,6 +37,10 @@ import '../services/subtitles/translation_service.dart';
 import '../services/tts/elevenlabs_tts.dart';
 import '../shared/models/project.dart';
 import '../shared/models/user.dart';
+
+/// The experimental native media engine (Media3) is opt-in at build time, as
+/// documented in the README. When it is off, the bridge is not used.
+const bool kMediaEngineEnabled = bool.fromEnvironment('EXPERIMENTAL_MEDIA3');
 
 /// Overridden in `main()` with the real [SharedPreferences] instance.
 final prefsProvider = Provider<SharedPreferences>(
@@ -153,6 +165,55 @@ final elevenLabsTtsProvider = Provider<ElevenLabsTtsService>(
 final renderServiceProvider = Provider<RenderService>(
   (ref) => FfmpegRenderService(),
 );
+
+// ---- Native media engine (Media3, experimental) ---------------------------
+final mediaEngineChannelProvider = Provider<MediaEngineChannel>(
+  (ref) => MediaEngineChannel(),
+);
+
+final renderHistoryRepositoryProvider = Provider<RenderHistoryRepository>(
+  (ref) => RenderHistoryRepository(ref.watch(jsonStoreProvider)),
+);
+
+final mediaEngineControllerProvider =
+    StateNotifierProvider.autoDispose<MediaEngineController, MediaEngineUiState>(
+      (ref) => MediaEngineController(
+        api: ref.watch(mediaEngineChannelProvider),
+        history: ref.watch(renderHistoryRepositoryProvider),
+        locations: ref.watch(locationsProvider),
+      ),
+    );
+
+// ---- Hugging Face provider (translation + TTS via backend proxy) ----------
+/// The app talks to the Pocket Studio worker (`HF_BACKEND_URL`); the worker
+/// holds the server-side `HF_TOKEN` secret. No token ever reaches the app.
+final hfClientProvider = Provider<HfClient>(
+  (ref) => HfClient(baseUrl: HfClient.configuredBackendUrl),
+);
+
+final hfTranslationServiceProvider = Provider<HfTranslationService>(
+  (ref) => HfTranslationService(client: ref.watch(hfClientProvider)),
+);
+
+final hfTtsServiceProvider = Provider<HfTtsService>(
+  (ref) => HfTtsService(client: ref.watch(hfClientProvider)),
+);
+
+final hfTranslationControllerProvider =
+    StateNotifierProvider.autoDispose<HfTranslationController, HfTranslationState>(
+      (ref) => HfTranslationController(
+        service: ref.watch(hfTranslationServiceProvider),
+        locations: ref.watch(locationsProvider),
+      ),
+    );
+
+final hfTtsControllerProvider =
+    StateNotifierProvider.autoDispose<HfTtsController, HfTtsState>(
+      (ref) => HfTtsController(
+        service: ref.watch(hfTtsServiceProvider),
+        locations: ref.watch(locationsProvider),
+      ),
+    );
 
 final recapServiceProvider = Provider<RecapService>(
   (ref) => RecapService(

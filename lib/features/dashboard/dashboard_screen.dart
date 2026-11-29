@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
 import '../../core/utils/time_format.dart';
+import '../../shared/widgets/asset_background.dart';
 import '../../shared/widgets/card_surface.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_button.dart';
@@ -25,7 +26,7 @@ class DashboardScreen extends ConsumerWidget {
         ? user!.displayName!
         : (user?.email.split('@').first ?? 'there');
 
-    return RefreshIndicator(
+    final content = RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(dashboardRecentProvider);
         await ref.read(dashboardRecentProvider.future);
@@ -52,6 +53,19 @@ class DashboardScreen extends ConsumerWidget {
           const _QuickTools(),
         ],
       ),
+    );
+
+    // Quiet cinematic backdrop behind the dashboard content; the cards keep
+    // their own surfaces so text stays readable.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const AssetBackground(
+          asset: 'assets/background/dashboard-bg.png',
+          scrimOpacity: 0.28,
+        ),
+        content,
+      ],
     );
   }
 
@@ -137,6 +151,8 @@ class _QuickTools extends StatelessWidget {
     const tools = [
       (Icons.auto_awesome_rounded, 'Auto Recap', GoRoutes.recap),
       (Icons.movie_creation_outlined, 'Editing Studio', GoRoutes.editor),
+      (Icons.architecture_rounded, 'Media Engine', GoRoutes.mediaEngine),
+      (Icons.hub_outlined, 'HF AI Models', GoRoutes.hf),
       (Icons.key_outlined, 'API Keys & Models', GoRoutes.apiKeys),
       (Icons.auto_fix_high_rounded, 'Motion Effects', GoRoutes.movieEffects),
       (Icons.description_outlined, 'Recap Script', GoRoutes.movieScript),

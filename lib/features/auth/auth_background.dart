@@ -7,9 +7,17 @@ import '../../shared/widgets/page_background.dart';
 /// spotlight, diagonal light streaks and a vignette over the dark base, plus
 /// soft violet/blue glows. Drawn entirely in Flutter (no bundled artwork).
 class AuthBackground extends StatelessWidget {
-  const AuthBackground({super.key, required this.child});
+  const AuthBackground({
+    super.key,
+    required this.child,
+    this.background = 'assets/background/auth-bg.png',
+  });
 
   final Widget child;
+
+  /// Background art path. Get Started passes `started-bg.png`; the auth
+  /// screens use the default `auth-bg.png`.
+  final String background;
 
   @override
   Widget build(BuildContext context) {
@@ -21,18 +29,22 @@ class AuthBackground extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(
               child: Image.asset(
-                'assets/icon/auth_bg.png',
+                background,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const SizedBox.shrink(),
               ),
             ),
           ),
-          if (isDark)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ColoredBox(color: Colors.black.withValues(alpha: 0.32)),
+          // Readability scrim: darkens in dark mode, lightens in light mode.
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                color: (isDark ? Colors.black : Colors.white).withValues(
+                  alpha: isDark ? 0.30 : 0.55,
+                ),
               ),
             ),
+          ),
           if (isDark)
             Positioned(
               top: -120,

@@ -14,6 +14,7 @@ class GetStartedScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AuthBackground(
+      background: 'assets/background/started-bg.png',
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(

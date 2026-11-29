@@ -21,6 +21,8 @@ import '../features/movie_recap/movie_video_import_screen.dart';
 import '../features/movie_recap/subtitle_studio_screen.dart';
 import '../features/movie_recap/voice_audio_screen.dart';
 import '../features/editor/editor_screen.dart';
+import '../features/hf/hf_screen.dart';
+import '../features/media_engine/media_engine_screen.dart';
 import '../features/recap/generate_recap_screen.dart';
 import '../features/render/render_screen.dart';
 import '../features/settings/settings_screen.dart';
@@ -49,6 +51,8 @@ abstract class GoRoutes {
 
   static const editor = '/app/editor';
   static const render = '/app/render';
+  static const mediaEngine = '/app/media-engine';
+  static const hf = '/app/hf';
   static const apiKeys = '/app/api-keys';
   static const settings = '/app/settings';
   static const about = '/app/about';
@@ -155,6 +159,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                   ? state.extra as MovieRecapProject
                   : null,
             ),
+          ),
+          GoRoute(
+            path: GoRoutes.mediaEngine,
+            builder: (context, state) => const MediaEngineScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.hf,
+            builder: (context, state) => const HfScreen(),
           ),
           GoRoute(
             path: GoRoutes.apiKeys,

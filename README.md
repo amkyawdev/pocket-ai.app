@@ -17,7 +17,9 @@ contains iOS project files.
 | Editor | Local video preview using `video_player`, seeking, trim/speed settings and subtitle access | Player and editing flows need device verification; timeline markers are not video thumbnails |
 | Subtitles | SRT/TXT import, cue editing, translation and SRT export | Imported subtitle edits are session-scoped and not yet saved with the project or burned into the video |
 | FFmpeg export | FFmpeg service with output presets and selected supported effects | Actual encoding, codecs and cancellation need device testing; subtitle and watermark rendering are not wired in this flow |
-| Media3 export | Android-only experimental single-video export with optional trim | Opt-in only; does not apply export presets, speed, effects, subtitles or watermark, and has no automatic FFmpeg fallback |
+| Media3 export | Android-native Media3 Transformer engine: `content://`/file inspection, trim, configurable output size, H.264/AAC MP4, progress/cancel, output validation and persistent render history | Opt-in (`--dart-define=EXPERIMENTAL_MEDIA3=true`); device codec/export behaviour needs verification; no foreground service or process-death resume; speed/effects/subtitles not wired |
+| HF providers | Backend-proxied Hugging Face translation (NLLB) and Burmese TTS candidates, with a model registry, chunked translation, SRT preservation, progress/cancel and error mapping | Server `HF_TOKEN` required (not configured here); all candidates are non-commercial or unknown-licence and disabled by default; live availability/quality unverified |
+| Backgrounds | Original cinematic PNG art for Get Started, Auth and Dashboard (`assets/background/`) with cover + scrim | Generated art; layout verified via headless render, not a physical device |
 
 ## Project structure
 
@@ -29,7 +31,9 @@ lib/
   features/            Auth, dashboard, editor, recap, subtitles and render UI
   services/            Editing, recap, subtitles and rendering services
   shared/              Shared models, design and widgets
-android/               Android app and experimental Media3 bridge
+android/               Android app + native Media3 media engine (Kotlin)
+assets/background/     Original cinematic background art (Get Started/Auth/Dashboard)
+docs/                  Media engine + Hugging Face provider docs
 ios/                   iOS project files
 backend/cloudflare-auth/ Optional Cloudflare authentication backend
 test/                  Dart and Flutter tests
@@ -83,9 +87,39 @@ To expose the experimental Android Media3 export option in a development build:
 flutter run --dart-define=EXPERIMENTAL_MEDIA3=true
 ```
 
-The default render path remains FFmpeg. Media3 is not a drop-in replacement:
-it currently exports a local video with optional trim, without applying the
-other output settings. Device behavior and actual output still need testing.
+The default render path remains FFmpeg. The native engine adds inspection,
+trim, configurable output size, H.264/AAC MP4 export, progress/cancel, output
+validation and persistent render history behind
+`--dart-define=EXPERIMENTAL_MEDIA3=true`. It is reachable from
+**Dashboard → Media Engine**. It does **not** apply speed/effects/subtitles and
+runs only while the app is in the foreground (no process-death resume). Actual
+codec/export behaviour still needs a physical device. Architecture, channel
+schema, Media3 version (1.9.4) and the device checklist are in
+[`docs/media_engine.md`](docs/media_engine.md).
+
+## Hugging Face providers (translation + TTS)
+
+Translation and text-to-speech go through the Cloudflare Worker, which holds
+`HF_TOKEN` as a **server-side secret** — the app never holds the token. Set the
+secret with `npx wrangler secret put HF_TOKEN` (never commit it) and build the
+app with:
+
+```bash
+flutter run --dart-define=HF_BACKEND_URL=https://<your-worker>
+```
+
+All catalogued models are non-commercial (CC-BY-NC-4.0) or have an unknown
+licence and are **disabled by default**; nothing is advertised as free or
+unlimited. Details, licence caveats and secret setup:
+[`docs/huggingface_providers.md`](docs/huggingface_providers.md).
+
+## Background assets
+
+`assets/background/started-bg.png`, `auth-bg.png` and `dashboard-bg.png` are
+original 1080×1920 cinematic backgrounds wired into the Get Started, Auth and
+Dashboard screens via `AssetBackground` (cover crop + theme-aware scrim). They
+are declared in `pubspec.yaml` so they bundle for Android/iOS/web. The art is
+verified by a headless widget render, not a physical device.
 
 ## GitHub Actions
 

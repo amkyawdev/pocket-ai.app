@@ -59,6 +59,20 @@ interface Env {
   DEV_RESET?: string;
   /** Allowed CORS origin (defaults to the worker origin, never '*'). */
   CORS_ORIGIN?: string;
+
+  // ---- Hugging Face inference proxy (HF_TOKEN is a worker secret) ----------
+  /** Server-side HF token. Never exposed to the app or in logs. */
+  HF_TOKEN?: string;
+  /** Override the HF endpoint base. Default https://api-inference.huggingface.co */
+  HF_BASE_URL?: string;
+  /** Comma-separated model allowlist. Defaults to the known Pocket Studio catalog. */
+  HF_ALLOWED_MODELS?: string;
+  /** Set to "true" to require a signed-in session for HF proxy calls. */
+  HF_REQUIRE_AUTH?: string;
+  /** Request timeout for upstream HF calls, ms. Default 60000. */
+  HF_REQUEST_TIMEOUT_MS?: string;
+  /** Max input chars accepted by the proxy. Default 40000. */
+  HF_MAX_INPUT_CHARS?: string;
 }
 
 interface UserRow {
@@ -76,13 +90,17 @@ interface UserRow {
 // the worker's own origin; override with the CORS_ORIGIN secret/var.
 let corsOrigin = 'https://app.burme.workers.dev';
 
+const corsHeaders = (): HeadersInit => ({
+  'access-control-allow-origin': corsOrigin,
+  vary: 'Origin',
+});
+
 const json = (status: number, body: unknown, extra?: HeadersInit): Response =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
       'content-type': 'application/json',
-      'access-control-allow-origin': corsOrigin,
-      vary: 'Origin',
+      ...corsHeaders(),
       ...extra,
     },
   });
@@ -92,7 +110,7 @@ const preflight = (): Response =>
     headers: {
       'access-control-allow-origin': corsOrigin,
       'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
-      'access-control-allow-headers': 'content-type,authorization',
+      'access-control-allow-headers': 'content-type,authorization,accept',
       vary: 'Origin',
     },
   });
@@ -124,6 +142,8 @@ export default {
       if (url.pathname === '/api/set-webhook' && request.method === 'GET') return setWebhook(request, env);
       if (url.pathname === '/api/bot/menu' && request.method === 'GET') return registerBotMenu(env);
       if (url.pathname === '/api/users' && request.method === 'GET') return listUsers(request, env);
+      if (url.pathname === '/api/hf/status' && request.method === 'GET') return hfStatus(env);
+      if (url.pathname === '/api/hf/inference' && request.method === 'POST') return hfInference(request, env);
       return json(404, { error: 'not_found' });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'internal_error';
@@ -376,7 +396,7 @@ async function telegramWebhook(request: Request, env: Env): Promise<Response> {
 
   const msg = update.message;
   if (msg?.text && msg.chat) {
-    await setAdminChat(env, msg.chat.id);
+    if (msg.chat.id != null) await setAdminChat(env, msg.chat.id);
     const adminId = await getAdminChatId(env);
     const adminOk = adminId === '' || `${adminId}` === `${msg.chat.id}`;
     const text = msg.text.trim();
@@ -454,4 +474,143 @@ async function setWebhook(request: Request, env: Env): Promise<Response> {
   const res = await tgRequest(env, 'setWebhook', payload);
   const text = await res.text();
   return json(200, { webhook: hook, telegram: text });
+}
+
+// ===========================================================================
+//  Hugging Face inference proxy
+//  ---------------------------------------------------------------------------
+//  The app must call *this* worker, never Hugging Face directly with a
+//  long-lived token. The HF_TOKEN secret stays server-side. The proxy only
+//  forwards requests for models on the allowlist and never returns the token.
+// ===========================================================================
+
+const HF_DEFAULT_BASE = 'https://api-inference.huggingface.co';
+const HF_CATALOG = [
+  'facebook/nllb-200-distilled-600M', // translation
+  'facebook/mms-tts-mya', // TTS (Burmese), CC-BY-NC-4.0
+  'vertaxyu/TTS_MMS_Burmese_Kyaw', // TTS (Burmese), license unknown
+  'zinooko/VoxCPM2-Burmese-TTS-ONNX', // TTS (Burmese), license unknown
+];
+
+function hfAllowedModels(env: Env): string[] {
+  const overrides = (env.HF_ALLOWED_MODELS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return overrides.length ? overrides : HF_CATALOG;
+}
+
+function isAllowedHfModel(env: Env, model: string): boolean {
+  return hfAllowedModels(env).includes(model);
+}
+
+/** Reports whether the HF secret is configured and which models are allowed. */
+function hfStatus(env: Env): Response {
+  return json(200, {
+    configured: !!env.HF_TOKEN,
+    requireAuth: (env.HF_REQUIRE_AUTH ?? '').toLowerCase() === 'true',
+    models: hfAllowedModels(env),
+    note: 'Availability depends on the HF account/plan, per-model quotas and cold starts. Free access is not guaranteed.',
+  });
+}
+
+function hfError(status: number, raw: string, model: string): Response {
+  const message = raw.slice(0, 300);
+  if (status === 401 || status === 403) {
+    return json(401, { error: 'auth_failed', message: 'Hugging Face rejected the server token (401/403).', detail: message });
+  }
+  if (status === 404) {
+    return json(404, { error: 'model_unavailable', message: `Model ${model} is unavailable on the provider.`, detail: message });
+  }
+  if (status === 429) {
+    return json(429, {
+      error: 'rate_limited',
+      message: 'Hugging Face rate limit or no free quota (429). Retry later or check account credits.',
+      detail: message,
+    });
+  }
+  if (status === 503) {
+    return json(503, { error: 'model_loading', message: `Model ${model} is still loading (cold start). Retry shortly.`, detail: message });
+  }
+  if (status === 413 || status === 400) {
+    const tooBig = /input|length|too large|exceed|payload/i.test(message);
+    return json(413, { error: tooBig ? 'input_too_large' : 'upstream_rejected', message, detail: message });
+  }
+  return json(502, { error: 'upstream_error', message, detail: message });
+}
+
+async function hfInference(request: Request, env: Env): Promise<Response> {
+  if (!env.HF_TOKEN) {
+    return json(503, { error: 'hf_not_configured', message: 'The worker has no HF_TOKEN secret configured.' });
+  }
+  if ((env.HF_REQUIRE_AUTH ?? '').toLowerCase() === 'true' && !(await requireSession(env, request))) {
+    return json(401, { error: 'unauthorized', message: 'Sign in before using the Hugging Face provider.' });
+  }
+
+  let body: { model?: unknown; inputs?: unknown; parameters?: unknown };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return json(400, { error: 'invalid_json', message: 'Request body must be JSON.' });
+  }
+
+  const model = typeof body.model === 'string' ? body.model.trim() : '';
+  if (!model) return json(400, { error: 'invalid_model', message: 'model is required.' });
+  if (!isAllowedHfModel(env, model)) {
+    return json(400, { error: 'model_not_allowed', message: `Model ${model} is not on the worker allowlist.` });
+  }
+
+  const inputs = body.inputs;
+  const empty =
+    inputs == null ||
+    (typeof inputs === 'string' && inputs.trim().length === 0) ||
+    (Array.isArray(inputs) && inputs.length === 0);
+  if (empty) return json(400, { error: 'empty_input', message: 'inputs is required.' });
+
+  const params = body.parameters && typeof body.parameters === 'object' ? (body.parameters as Record<string, unknown>) : {};
+  const maxChars = parseInt(env.HF_MAX_INPUT_CHARS ?? '40000', 10) || 40000;
+  const len = typeof inputs === 'string' ? inputs.length : JSON.stringify(inputs).length;
+  if (len > maxChars) {
+    return json(413, { error: 'input_too_large', message: `Input exceeds the ${maxChars} character proxy limit.` });
+  }
+
+  const base = (env.HF_BASE_URL ?? HF_DEFAULT_BASE).replace(/\/+$/, '');
+  const timeoutMs = parseInt(env.HF_REQUEST_TIMEOUT_MS ?? '60000', 10) || 60000;
+  const accept = request.headers.get('accept') ?? 'application/json';
+
+  try {
+    const upstream = await fetch(`${base}/models/${encodeURIComponent(model)}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.HF_TOKEN}`,
+        'Content-Type': 'application/json',
+        Accept: accept,
+      },
+      body: JSON.stringify({ inputs, parameters: params }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (!upstream.ok) {
+      const raw = await upstream.text();
+      return hfError(upstream.status, raw, model);
+    }
+
+    const ctype = upstream.headers.get('content-type') ?? 'application/json';
+    if (ctype.startsWith('audio/')) {
+      const buf = await upstream.arrayBuffer();
+      return new Response(buf, {
+        status: 200,
+        headers: { 'content-type': ctype, 'cache-control': 'no-store', ...corsHeaders() },
+      });
+    }
+
+    const parsed = await upstream.json().catch(() => null);
+    return json(200, { model, ok: true, outputs: parsed });
+  } catch (e) {
+    const name = e instanceof Error ? e.name : '';
+    if (name === 'TimeoutError' || name === 'AbortError') {
+      return json(504, { error: 'timeout', message: 'The Hugging Face request timed out.' });
+    }
+    return json(502, { error: 'upstream_error', message: e instanceof Error ? e.message : 'upstream failed' });
+  }
 }

@@ -26,6 +26,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -44,4 +46,21 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Native media engine — Media3 Transformer + MediaCodec inspection.
+// All media3 modules are pinned to the same version (1.9.4), which also sits
+// on the same minor line as video_player_android's media3-exoplayer 1.9.2, so
+// the classpath stays mutually compatible. Keep every media3 artifact here on
+// the same version and mirror it in CodecCapabilities.MEDIA3_VERSION.
+dependencies {
+    implementation("androidx.media3:media3-transformer:1.9.4")
+    implementation("androidx.media3:media3-exoplayer:1.9.4")
+    implementation("androidx.media3:media3-common:1.9.4")
+    implementation("androidx.media3:media3-effect:1.9.4")
+
+    // Unit + instrumented tests for the media engine (device tests only).
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }
