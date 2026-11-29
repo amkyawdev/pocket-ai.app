@@ -15,6 +15,7 @@ import '../data/auth/cloudflare_auth_repository.dart';
 import '../data/movie_recap/movie_recap_repository.dart';
 import '../data/projects/project_repository.dart';
 import '../data/subtitles/subtitle_repository.dart';
+import '../data/tts/tts_repository.dart';
 import '../features/api_keys/api_keys_controller.dart';
 import '../features/movie_recap/movie_recap_controller.dart';
 import '../features/recap/recap_controller.dart';
@@ -25,6 +26,7 @@ import '../services/recap/recap_service.dart';
 import '../services/render/ffmpeg_render_service.dart';
 import '../services/render/render_service.dart' hide RenderController;
 import '../services/subtitles/translation_service.dart';
+import '../services/tts/elevenlabs_tts.dart';
 import '../shared/models/project.dart';
 import '../shared/models/user.dart';
 
@@ -136,6 +138,16 @@ final dashboardRecentProvider = FutureProvider<List<DashboardRecentItem>>(
 
 final subtitleRepositoryProvider = Provider<SubtitleRepository>(
   (ref) => SubtitleRepository(ref.watch(locationsProvider)),
+);
+
+/// ElevenLabs TTS: key + voice-id storage and the real TTS client.
+final ttsRepositoryProvider = Provider<TtsRepository>(
+  (ref) =>
+      TtsRepository(ref.watch(vaultProvider), ref.watch(jsonStoreProvider)),
+);
+
+final elevenLabsTtsProvider = Provider<ElevenLabsTtsService>(
+  (ref) => ElevenLabsTtsService(),
 );
 
 final renderServiceProvider = Provider<RenderService>(

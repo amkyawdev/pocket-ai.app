@@ -1940,11 +1940,46 @@ class _RecapWorkflowOutputsState
     }
   }
 
-  void _tts(String fmt) {
-    _toast(
-      'TTS ($fmt) with voice "$_voice" needs a configured TTS provider — '
-      'not wired yet.',
-    );
+  Future<void> _tts(String fmt) async {
+    if (_busy) return;
+    final repo = ref.read(ttsRepositoryProvider);
+    final key = await repo.key();
+    if (key == null || key.trim().isEmpty) {
+      _toast('Add your ElevenLabs API key in Settings → Text-to-Speech.');
+      return;
+    }
+    final voiceId = await repo.voiceIdFor(_voice);
+    if (voiceId.isEmpty) {
+      _toast('Set the ElevenLabs voice ID for "$_voice" in Settings.');
+      return;
+    }
+    final text = (widget.script.narration?.trim().isNotEmpty ?? false)
+        ? widget.script.narration!.trim()
+        : widget.script.scenes
+            .map((s) => s.narration)
+            .where((t) => t.trim().isNotEmpty)
+            .join(' ');
+    if (text.trim().isEmpty) {
+      _toast('No narration text to synthesize.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final dir = await ref.read(locationsProvider).scripts();
+      final file = await ref.read(elevenLabsTtsProvider).synthesizeToFile(
+        apiKey: key,
+        voiceId: voiceId,
+        text: text,
+        dir: dir,
+        format: fmt.toLowerCase(),
+        fileName: '${widget.script.title}_$_voice',
+      );
+      _toast('Saved ${file.path}');
+    } catch (e) {
+      _toast('TTS failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   void _toast(String message) => ScaffoldMessenger.of(context).showSnackBar(
@@ -2041,7 +2076,9 @@ class _RecapWorkflowOutputsState
           ),
           const SizedBox(height: 6),
           Text(
-            'TTS needs a configured TTS provider (ElevenLabs / on-device).',
+            'Configure your ElevenLabs key + voice IDs in Settings → '
+            'Text-to-Speech. Download saves an MP3/WAV into the app scripts '
+            'folder.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),

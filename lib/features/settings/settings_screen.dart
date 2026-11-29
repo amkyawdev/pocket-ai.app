@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme/colors.dart';
+import '../../data/tts/tts_repository.dart';
 import '../../shared/widgets/glow_card.dart';
 import '../../shared/widgets/section_header.dart';
 
@@ -25,6 +26,9 @@ class SettingsScreen extends ConsumerWidget {
         const SizedBox(height: 18),
         const SectionHeader(title: 'Recap Engine'),
         const _PromptSection(),
+        const SizedBox(height: 18),
+        const SectionHeader(title: 'Text-to-Speech (ElevenLabs)'),
+        const _TtsSection(),
         const SizedBox(height: 18),
         const SectionHeader(title: 'Profile & privacy'),
         const _ProfileSection(),
@@ -591,4 +595,140 @@ class _WorkflowPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _WorkflowPainter old) =>
       old.progress != progress;
+}
+
+/// ElevenLabs TTS configuration: API key (secure vault) + 6 Myanmar voice IDs.
+class _TtsSection extends ConsumerStatefulWidget {
+  const _TtsSection();
+
+  @override
+  ConsumerState<_TtsSection> createState() => _TtsSectionState();
+}
+
+class _TtsSectionState extends ConsumerState<_TtsSection> {
+  final _key = TextEditingController();
+  final Map<String, TextEditingController> _voices = {
+    for (final n in TtsRepository.voiceNames) n: TextEditingController(),
+  };
+  bool _loaded = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final repo = ref.read(ttsRepositoryProvider);
+    final key = await repo.key();
+    final voices = await repo.voices();
+    if (!mounted) return;
+    setState(() {
+      _key.text = key ?? '';
+      voices.forEach((name, id) {
+        _voices[name]?.text = id;
+      });
+      _loaded = true;
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      final repo = ref.read(ttsRepositoryProvider);
+      await repo.setKey(_key.text);
+      for (final entry in _voices.entries) {
+        await repo.setVoice(entry.key, entry.value.text);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ElevenLabs settings saved.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save TTS settings.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _key.dispose();
+    for (final c in _voices.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (!_loaded) {
+      return const GlowCard(
+        padding: EdgeInsets.all(14),
+        child: SizedBox(
+          height: 40,
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+      );
+    }
+    return GlowCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _key,
+            obscureText: true,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              labelText: 'ElevenLabs API key',
+              hintText: 'xi-…',
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Voice IDs (paste from ElevenLabs → Voices)',
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final name in TtsRepository.voiceNames) ...[
+            TextField(
+              controller: _voices[name],
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: '$name — voice ID',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 4),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: const Icon(Icons.save_rounded, size: 18),
+              label: Text(_saving ? 'Saving…' : 'Save ElevenLabs settings'),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Key is stored in the secure vault and only sent to ElevenLabs.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
