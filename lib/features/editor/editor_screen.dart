@@ -247,29 +247,16 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   // ---- render / export ----------------------------------------------------
+  /// Export opens the single Render & Export page (one render UI, not two).
   Future<void> _openExport() async {
     final project = ref.read(movieRecapControllerProvider).current;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _ExportSheet(
-        hasSource: project?.sourcePath != null,
-        onStartRender: () {
-          Navigator.of(context).pop();
-          if (project?.sourcePath != null) {
-            context.go(GoRoutes.render, extra: project);
-          } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Add a video source before rendering.'),
-              ),
-            );
-          }
-        },
-      ),
-    );
+    if (project?.sourcePath != null) {
+      context.go(GoRoutes.render, extra: project);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add a video source before rendering.')),
+      );
+    }
   }
 
   // ---- build --------------------------------------------------------------
@@ -1698,130 +1685,6 @@ class _EditorToolbar extends StatelessWidget {
 // ===========================================================================
 //  Sheets
 // ===========================================================================
-class _ExportSheet extends StatefulWidget {
-  const _ExportSheet({required this.hasSource, required this.onStartRender});
-  final bool hasSource;
-  final VoidCallback onStartRender;
-
-  @override
-  State<_ExportSheet> createState() => _ExportSheetState();
-}
-
-class _ExportSheetState extends State<_ExportSheet> {
-  int _resolution = 1080; // 720 / 1080
-  int _fps = 30;
-  bool _burnIn = true;
-  bool _rendering = false;
-  double _progress = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: PsGlassCard(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.ios_share_rounded, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  'Export video',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _Choice<int>(
-              label: 'Resolution',
-              options: const [
-                _Option(720, '720p'),
-                _Option(1080, '1080p'),
-              ],
-              selected: _resolution,
-              onChanged: (v) => setState(() => _resolution = v),
-            ),
-            const SizedBox(height: 10),
-            _Choice<int>(
-              label: 'Frame rate',
-              options: const [
-                _Option(30, '30 fps'),
-                _Option(60, '60 fps'),
-              ],
-              selected: _fps,
-              onChanged: (v) => setState(() => _fps = v),
-            ),
-            const SizedBox(height: 10),
-            _Choice<bool>(
-              label: 'Subtitle mode',
-              options: const [
-                _Option(true, 'Burn-in'),
-                _Option(false, 'Separate .srt'),
-              ],
-              selected: _burnIn,
-              onChanged: (v) => setState(() => _burnIn = v),
-            ),
-            const SizedBox(height: 14),
-            if (_rendering) ...[
-              PsProcessingIndicator(
-                progress: _progress,
-                label: 'Rendering ${_resolution}p @ ${_fps}fps',
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'FFmpeg encoder is processing the export…',
-                style: TextStyle(color: Colors.white38, fontSize: 11),
-              ),
-            ] else
-              SizedBox(
-                width: double.infinity,
-                child: PsButton.primary(
-                  label: 'Begin render',
-                  icon: Icons.play_arrow_rounded,
-                  onPressed: () {
-                    if (!widget.hasSource) {
-                      Navigator.of(context).pop();
-                      widget.onStartRender();
-                      return;
-                    }
-                    setState(() {
-                      _rendering = true;
-                      _progress = 0.05;
-                    });
-                    // Hand off to the real FFmpeg render studio.
-                    Future<void>.delayed(const Duration(milliseconds: 500), () {
-                      if (mounted) widget.onStartRender();
-                    });
-                  },
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Option<T> {
-  const _Option(this.value, this.label);
-  final T value;
-  final String label;
-}
-
-// ===========================================================================
-//  Subtitle style presets + safe-zone guides
-// ===========================================================================
 class _SubtitlePresets {
   _SubtitlePresets._();
 
@@ -2293,47 +2156,6 @@ class _SubtitlePresetSheet extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-class _Choice<T> extends StatelessWidget {
-  const _Choice({
-    required this.label,
-    required this.options,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final String label;
-  final List<_Option<T>> options;
-  final T selected;
-  final ValueChanged<T> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final o in options)
-              ChoiceChip(
-                label: Text(o.label),
-                selected: o.value == selected,
-                onSelected: (_) => onChanged(o.value),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }
