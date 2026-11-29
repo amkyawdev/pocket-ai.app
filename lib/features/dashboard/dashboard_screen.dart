@@ -27,7 +27,8 @@ class DashboardScreen extends ConsumerWidget {
 
     return RefreshIndicator(
       onRefresh: () async {
-        await ref.refresh(dashboardRecentProvider.future);
+        ref.invalidate(dashboardRecentProvider);
+        await ref.read(dashboardRecentProvider.future);
         await ref.read(movieRecapControllerProvider.notifier).load();
       },
       child: ListView(
