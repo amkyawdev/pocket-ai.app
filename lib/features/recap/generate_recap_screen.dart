@@ -189,12 +189,11 @@ class _GenerateRecapScreenState extends ConsumerState<GenerateRecapScreen> {
     );
   }
 
-  void _startRecap(RecapController controller, RecapState state) {
-    final hasLlm = ref
-        .read(apiKeysControllerProvider)
-        .configs
-        .any((c) => c.hasKey);
-    controller.generate(
+  Future<void> _startRecap(RecapController controller, RecapState state) async {
+    // Read the vault-backed configs so a saved key is actually detected.
+    final configs = await ref.read(apiKeyRepositoryProvider).configs();
+    final hasLlm = configs.any((c) => c.hasKey);
+    await controller.generate(
       title: state.title.trim().isEmpty ? 'Auto recap' : state.title.trim(),
       language: state.language,
       demo: !hasLlm,
@@ -1525,13 +1524,6 @@ class _SourceSection extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               _SourceTab(
-                icon: Icons.music_video_rounded,
-                label: 'TikTok',
-                selected: state.sourceType == RecapSourceType.tiktok,
-                onTap: () => controller.setSourceType(RecapSourceType.tiktok),
-              ),
-              const SizedBox(width: 8),
-              _SourceTab(
                 icon: Icons.upload_file_rounded,
                 label: 'Upload',
                 selected:
@@ -1556,12 +1548,6 @@ class _SourceSection extends ConsumerWidget {
               initial: state.sourceUrl ?? '',
               onChanged: controller.setSourceUrl,
             )
-          else if (state.sourceType == RecapSourceType.tiktok)
-            _UrlField(
-              label: 'TikTok URL',
-              initial: state.sourceUrl ?? '',
-              onChanged: controller.setSourceUrl,
-            )
           else if (state.sourceType == RecapSourceType.transcript)
             _TranscriptField(
               initial: state.sourceTranscript ?? '',
@@ -1572,8 +1558,7 @@ class _SourceSection extends ConsumerWidget {
               fileName: state.sourceFileName ?? state.sourcePath!,
               onClear: controller.copyWithSourceReset,
             ),
-          if (state.sourceType == RecapSourceType.youtube ||
-              state.sourceType == RecapSourceType.tiktok) ...[
+          if (state.sourceType == RecapSourceType.youtube) ...[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(10),

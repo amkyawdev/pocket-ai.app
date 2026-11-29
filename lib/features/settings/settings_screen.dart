@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme/colors.dart';
-import '../../shared/widgets/app_version_label.dart';
 import '../../shared/widgets/glow_card.dart';
 import '../../shared/widgets/section_header.dart';
 
@@ -27,72 +26,12 @@ class SettingsScreen extends ConsumerWidget {
         const SectionHeader(title: 'Recap Engine'),
         const _PromptSection(),
         const SizedBox(height: 18),
-        const SectionHeader(title: 'Storage & media'),
-        const _StorageSection(),
-        const SizedBox(height: 18),
         const SectionHeader(title: 'Profile & privacy'),
         const _ProfileSection(),
-        const SizedBox(height: 18),
-        const SectionHeader(title: 'System'),
-        const _SystemSection(),
         const SizedBox(height: 18),
         const SectionHeader(title: 'Navigation'),
         const _MoreSection(),
       ],
-    );
-  }
-}
-
-class _SystemSection extends StatelessWidget {
-  const _SystemSection();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return GlowCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const AppVersionLabel(
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-          ),
-          const SizedBox(height: 10),
-          _sysRow(theme, Icons.movie_filter_outlined, 'Render engine',
-              'FFmpeg (libx264)'),
-          _sysRow(theme, Icons.storage_outlined, 'Storage',
-              'On-device · app documents'),
-          _sysRow(theme, Icons.dns_outlined, 'Auth',
-              'On-device demo / Cloudflare'),
-          _sysRow(theme, Icons.key_rounded, 'Keys',
-              'Secure vault, never logged'),
-        ],
-      ),
-    );
-  }
-
-  Widget _sysRow(ThemeData theme, IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: AppColors.violetBright),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-          const Spacer(),
-          Text(
-            value,
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -366,87 +305,6 @@ class _PromptSectionState extends ConsumerState<_PromptSection> {
             const SizedBox(height: 14),
             const _WorkflowStatusCard(),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _StorageSection extends StatelessWidget {
-  const _StorageSection();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    const rows = [
-      ('Gallery / media', 'media/', 'Uploaded images & movies'),
-      ('Documents', 'documents/', 'Imported SRT & TXT files'),
-      ('Subtitles', 'subtitles/', 'Parsed & edited subtitle files'),
-      ('Scripts', 'scripts/', 'Generated recap scripts'),
-      ('Projects', 'projects/', 'Project files'),
-      ('Exports', 'output/ → Movies/pocketrecap', 'Rendered videos'),
-    ];
-    return GlowCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'On-device file layout',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (final (kind, dir, desc) in rows)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 5),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 92,
-                    child: Text(
-                      kind,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          dir,
-                          style: TextStyle(
-                            color: AppColors.electricBlueBright,
-                            fontSize: 12,
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                        Text(
-                          desc,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withValues(
-                              alpha: 0.55,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const SizedBox(height: 8),
-          Text(
-            'Videos and images you pick are copied into media/. Exported videos '
-            'target Movies/pocketrecap once a real renderer is wired.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-            ),
-          ),
         ],
       ),
     );

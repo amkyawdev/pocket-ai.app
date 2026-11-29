@@ -378,7 +378,12 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     );
     final controls = <Widget>[playback, timeline, toolbar];
 
-    return LayoutBuilder(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go(GoRoutes.dashboard);
+      },
+      child: LayoutBuilder(
       builder: (context, constraints) {
         final landscape = constraints.maxWidth > constraints.maxHeight &&
             constraints.maxWidth >= 640;
@@ -415,6 +420,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           ],
         );
       },
+      ),
     );
   }
 
