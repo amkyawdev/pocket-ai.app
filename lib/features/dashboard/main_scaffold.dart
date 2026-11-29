@@ -2,15 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
-import '../../shared/widgets/app_version_label.dart';
 import '../../shared/widgets/page_background.dart';
 import '../../shared/widgets/ps_brand.dart';
 
-/// Application shell: top bar (menu / brand / settings), shared drawer, and a
-/// demo-mode email-verification banner. Child pages render below the bar.
+/// Application shell: top bar with the page title and a bottom primary nav.
+/// Child pages render below the bar.
 class MainScaffold extends ConsumerWidget {
   const MainScaffold({
     super.key,
@@ -23,8 +21,6 @@ class MainScaffold extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final auth = ref.watch(authStateProvider);
-
     final title = switch (location) {
       GoRoutes.dashboard => 'Dashboard',
       GoRoutes.recap => 'Generate Recap',
@@ -37,7 +33,6 @@ class MainScaffold extends ConsumerWidget {
       GoRoutes.movieEffects => 'Motion Effects Library',
       GoRoutes.movieAutoEngine => 'Automatic Editing Engine',
       GoRoutes.editor => 'Editing Studio',
-      GoRoutes.subtitles => 'Subtitles',
       GoRoutes.render => 'Render',
       GoRoutes.apiKeys => 'API Keys & Recap Model',
       GoRoutes.settings => 'Settings',
@@ -51,27 +46,11 @@ class MainScaffold extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        leading: Builder(
-          builder: (context) => IconButton(
-            tooltip: 'Menu',
-            icon: const Icon(Icons.menu_rounded),
-            onPressed: () => Scaffold.of(context).openDrawer(),
-          ),
-        ),
         titleSpacing: 4,
         title: location == GoRoutes.dashboard
             ? const PsBrand(markSize: 26, subtle: true)
             : Text(title),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.go(GoRoutes.settings),
-          ),
-          const SizedBox(width: 6),
-        ],
       ),
-      drawer: _AppDrawer(userEmail: auth.user?.email),
       body: PageBackground(child: child),
       bottomNavigationBar: _PrimaryNav(location: location),
     );
@@ -93,7 +72,7 @@ class _PrimaryNav extends StatelessWidget {
 
   int get _index {
     if (location.startsWith('/app/movie-')) return 2;
-    if (location == GoRoutes.subtitles || location == GoRoutes.render) return 1;
+    if (location == GoRoutes.render) return 1;
     if (location == GoRoutes.apiKeys || location == GoRoutes.about || location == GoRoutes.docs || location == GoRoutes.admin) return 3;
     for (var i = 0; i < _destinations.length; i++) {
       if (location.startsWith(_destinations[i].$3)) return i;
@@ -116,147 +95,6 @@ class _PrimaryNav extends StatelessWidget {
         for (final (icon, label, _) in _destinations)
           NavigationDestination(icon: Icon(icon), label: label),
       ],
-    );
-  }
-}
-
-/// Drawer with all primary destinations.
-class _AppDrawer extends ConsumerWidget {
-  const _AppDrawer({this.userEmail});
-
-  final String? userEmail;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final items = <(IconData, String, String)>[
-      (Icons.home_rounded, 'Dashboard', GoRoutes.dashboard),
-      (Icons.movie_creation_outlined, 'Editor', GoRoutes.editor),
-      (Icons.auto_awesome_rounded, 'Auto Recap', GoRoutes.movieRecap),
-      (Icons.settings_outlined, 'Settings', GoRoutes.settings),
-      (Icons.key_outlined, 'API Keys & Models', GoRoutes.apiKeys),
-      (Icons.info_outline_rounded, 'About', GoRoutes.about),
-    ];
-
-    return Drawer(
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const PsBrand(markSize: 30),
-                  if (userEmail != null) ...[
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        const CircleAvatar(
-                          radius: 16,
-                          backgroundColor: AppColors.violet,
-                          child: Icon(
-                            Icons.person_outline,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            userEmail!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                children: [
-                  for (final (icon, label, route) in items)
-                    _DrawerItem(icon: icon, label: label, route: route),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            _DrawerItem(
-              icon: Icons.logout_rounded,
-              label: 'Log out',
-              route: null,
-              danger: true,
-              onTap: () async {
-                Navigator.of(context).pop();
-                await ref.read(authStateProvider.notifier).logout();
-              },
-            ),
-            const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: AppVersionLabel(
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DrawerItem extends ConsumerWidget {
-  const _DrawerItem({
-    required this.icon,
-    required this.label,
-    required this.route,
-    this.danger = false,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String? route;
-  final bool danger;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final location = GoRouterState.of(context).matchedLocation;
-    final selected = route != null && location == route;
-    final color = danger
-        ? AppColors.danger
-        : selected
-        ? AppColors.electricBlue
-        : Theme.of(context).colorScheme.onSurface;
-
-    return ListTile(
-      dense: true,
-      leading: Icon(icon, size: 21, color: color),
-      title: Text(label, style: TextStyle(color: color)),
-      trailing: selected
-          ? Icon(Icons.chevron_right_rounded, color: color, size: 20)
-          : null,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      selected: selected,
-      selectedTileColor: AppColors.electricBlue.withValues(alpha: 0.10),
-      onTap:
-          onTap ??
-          () {
-            Navigator.of(context).pop();
-            if (route != null) context.go(route!);
-          },
     );
   }
 }

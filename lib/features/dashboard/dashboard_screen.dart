@@ -6,33 +6,35 @@ import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/colors.dart';
 import '../../core/utils/time_format.dart';
-import '../../shared/models/project.dart';
 import '../../shared/widgets/glow_card.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
-import '../../shared/widgets/ps_status_badge.dart';
 import '../../shared/widgets/ps_button.dart';
+import '../../shared/widgets/ps_status_badge.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/state_views.dart';
 
-/// Home: recent projects + New Recap + quick actions.
+/// Home: recent work (recap + movie recap projects) + New Recap + quick tools.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final projects = ref.watch(projectsProvider);
+    final recent = ref.watch(dashboardRecentProvider);
     final user = ref.watch(authStateProvider).user;
     final name = (user?.displayName?.isNotEmpty ?? false)
         ? user!.displayName!
         : (user?.email.split('@').first ?? 'there');
 
     return RefreshIndicator(
-      onRefresh: () async => ref.refresh(projectsProvider.future),
+      onRefresh: () async {
+        await ref.refresh(dashboardRecentProvider.future);
+        await ref.read(movieRecapControllerProvider.notifier).load();
+      },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
         children: [
-          _WelcomeCard(name: name),
+          _WelcomeCard(name: name, email: user?.email),
           const SizedBox(height: 16),
           PsButton.primary(
             label: 'New Recap Project',
@@ -40,45 +42,47 @@ class DashboardScreen extends ConsumerWidget {
             onPressed: () => context.go(GoRoutes.movieRecap),
           ),
           const SizedBox(height: 24),
-          SectionHeader(
-            title: 'Recent projects',
-            trailing: TextButton(
-              onPressed: () => context.go(GoRoutes.recap),
-              child: const Text('New'),
-            ),
-          ),
-          ..._recentProjects(context, ref, projects),
+          const SectionHeader(title: 'Recent'),
+          const SizedBox(height: 2),
+          ..._recentBody(context, ref, recent),
           const SizedBox(height: 22),
-          SectionHeader(title: 'Quick access'),
+          const SectionHeader(title: 'Quick access'),
           const SizedBox(height: 8),
-          _QuickTools(),
+          const _QuickTools(),
         ],
       ),
     );
   }
 
-  List<Widget> _recentProjects(BuildContext context, WidgetRef ref, AsyncValue<List<Project>> projects) {
-    return projects.when(
+  List<Widget> _recentBody(
+    BuildContext context,
+    WidgetRef ref,
+    AsyncValue<List<DashboardRecentItem>> recent,
+  ) {
+    return recent.when(
       loading: () => const [SizedBox(height: 220, child: LoadingState())],
       error: (e, _) => [
         SizedBox(
           height: 240,
-          child: ErrorState(message: e.toString(), onRetry: () => ref.invalidate(projectsProvider)),
+          child: ErrorState(
+            message: 'Could not load recent projects.',
+            onRetry: () => ref.refresh(dashboardRecentProvider.future),
+          ),
         ),
       ],
-      data: (list) {
-        if (list.isEmpty) {
+      data: (items) {
+        if (items.isEmpty) {
           return [
             SizedBox(
               height: 260,
               child: EmptyState(
                 icon: Icons.video_library_outlined,
-                onAction: () => context.go(GoRoutes.recap),
-                title: 'No projects yet',
+                onAction: () => context.go(GoRoutes.movieRecap),
+                title: 'Nothing here yet',
                 message:
-                    'Create your first recap to see it here. Generated scripts, '
-                    'edits and exports will appear as recent projects.',
-                actionLabel: 'New recap',
+                    'Start an Auto Recap or open the Editing Studio and your '
+                    'projects will show up here.',
+                actionLabel: 'Start a recap',
               ),
             ),
           ];
@@ -92,7 +96,11 @@ class DashboardScreen extends ConsumerWidget {
             crossAxisSpacing: 10,
             childAspectRatio: 1.05,
             children: [
-              for (final project in list) _ProjectGridTile(project: project),
+              for (final item in items)
+                _RecentTile(
+                  item: item,
+                  onTap: () => _openRecent(context, ref, item),
+                ),
             ],
           ),
           const SizedBox(height: 6),
@@ -100,18 +108,35 @@ class DashboardScreen extends ConsumerWidget {
       },
     );
   }
+
+  /// Opens the correct page for a recent item: rendered/exported goes to
+  /// Render & Export; everything else lands in the Editing Studio, loading the
+  /// movie recap project first so its clips/script appear on the timeline.
+  void _openRecent(BuildContext context, WidgetRef ref, DashboardRecentItem item) {
+    if (item.kind == DashboardRecentKind.movie) {
+      ref.read(movieRecapControllerProvider.notifier).selectProject(item.id);
+      context.go(GoRoutes.editor);
+      return;
+    }
+    final page = (item.status == 'rendering' || item.status == 'exported')
+        ? GoRoutes.render
+        : GoRoutes.editor;
+    context.go(page);
+  }
 }
 
 class _QuickTools extends StatelessWidget {
+  const _QuickTools();
+
   @override
   Widget build(BuildContext context) {
     const tools = [
-      (Icons.auto_awesome_rounded, 'AI Recap', GoRoutes.recap),
-      (Icons.movie_creation_outlined, 'Video Editor', GoRoutes.editor),
-      (Icons.closed_caption_outlined, 'Subtitles in Editor', GoRoutes.editor),
+      (Icons.auto_awesome_rounded, 'Auto Recap', GoRoutes.recap),
+      (Icons.movie_creation_outlined, 'Editing Studio', GoRoutes.editor),
+      (Icons.key_outlined, 'API Keys & Models', GoRoutes.apiKeys),
       (Icons.auto_fix_high_rounded, 'Motion Effects', GoRoutes.movieEffects),
       (Icons.description_outlined, 'Recap Script', GoRoutes.movieScript),
-      (Icons.movie_filter_outlined, 'Video Renderer', GoRoutes.render),
+      (Icons.movie_filter_outlined, 'Render & Export', GoRoutes.render),
     ];
     return GridView.count(
       crossAxisCount: MediaQuery.sizeOf(context).width < 350 ? 2 : 3,
@@ -181,29 +206,30 @@ class _QuickToolTile extends StatelessWidget {
   }
 }
 
-class _ProjectGridTile extends StatelessWidget {
-  const _ProjectGridTile({required this.project});
+class _RecentTile extends StatelessWidget {
+  const _RecentTile({required this.item, required this.onTap});
 
-  final Project project;
+  final DashboardRecentItem item;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return GlowCard(
       padding: const EdgeInsets.all(10),
-      onTap: () => context.go(GoRoutes.editor),
+      onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: PlaceholderThumbnail(
-              seed: project.id.hashCode.abs(),
+              seed: item.id.hashCode.abs(),
               label: '',
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            project.title,
+            item.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -213,10 +239,10 @@ class _ProjectGridTile extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              PsStatusBadge(status: project.status),
+              PsStatusBadge(status: item.status),
               const Spacer(),
               Text(
-                TimeFormat.relative(project.updatedAt),
+                TimeFormat.relative(item.updatedAt),
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontSize: 10,
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
@@ -230,10 +256,12 @@ class _ProjectGridTile extends StatelessWidget {
   }
 }
 
-/// Gradient welcome banner (sample design: "Welcome back, {name} 👋").
+/// Gradient welcome banner.
 class _WelcomeCard extends StatelessWidget {
-  const _WelcomeCard({required this.name});
+  const _WelcomeCard({required this.name, this.email});
+
   final String name;
+  final String? email;
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +270,9 @@ class _WelcomeCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(colors: [Color(0xFF531399), Color(0xFF1A0935), Color(0xFF0D0920)]),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF531399), Color(0xFF1A0935), Color(0xFF0D0920)],
+        ),
         border: Border.all(color: AppColors.violet.withValues(alpha: 0.7)),
         boxShadow: [
           BoxShadow(
@@ -256,7 +286,7 @@ class _WelcomeCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Welcome back, $name 👋',
+            'Welcome back, $name',
             style: theme.textTheme.titleMedium?.copyWith(
               color: Colors.white,
               fontWeight: FontWeight.w800,
@@ -264,7 +294,7 @@ class _WelcomeCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Create amazing recap videos today!',
+            email ?? 'Create cinematic recap videos in minutes.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: Colors.white.withValues(alpha: 0.85),
             ),

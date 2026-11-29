@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/providers.dart';
 import '../../app/theme/colors.dart';
+import '../../shared/widgets/app_version_label.dart';
 import '../../shared/widgets/glow_card.dart';
 import '../../shared/widgets/section_header.dart';
 
@@ -32,9 +33,66 @@ class SettingsScreen extends ConsumerWidget {
         const SectionHeader(title: 'Profile & privacy'),
         const _ProfileSection(),
         const SizedBox(height: 18),
-        const SectionHeader(title: 'Tools & info'),
+        const SectionHeader(title: 'System'),
+        const _SystemSection(),
+        const SizedBox(height: 18),
+        const SectionHeader(title: 'Navigation'),
         const _MoreSection(),
       ],
+    );
+  }
+}
+
+class _SystemSection extends StatelessWidget {
+  const _SystemSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlowCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const AppVersionLabel(
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          ),
+          const SizedBox(height: 10),
+          _sysRow(theme, Icons.movie_filter_outlined, 'Render engine',
+              'FFmpeg (libx264)'),
+          _sysRow(theme, Icons.storage_outlined, 'Storage',
+              'On-device · app documents'),
+          _sysRow(theme, Icons.dns_outlined, 'Auth',
+              'On-device demo / Cloudflare'),
+          _sysRow(theme, Icons.key_rounded, 'Keys',
+              'Secure vault, never logged'),
+        ],
+      ),
+    );
+  }
+
+  Widget _sysRow(ThemeData theme, IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: AppColors.violetBright),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+          const Spacer(),
+          Text(
+            value,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -281,6 +339,10 @@ class _PromptSectionState extends ConsumerState<_PromptSection> {
               ),
             ],
           ),
+          if (settings.systemPromptCustom.trim().isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const _WorkflowStatusCard(),
+          ],
         ],
       ),
     );
@@ -476,4 +538,176 @@ class _MoreSection extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Animated live "workflow" visual shown on Settings when a system prompt is
+/// set: a node-graph (Input → Analyze → Script → Voice → Render → Export) with
+/// a pulsing token travelling along the edges (webGL-style feel via a
+/// CustomPainter + animation ticker, ran on-device with no network).
+class _WorkflowStatusCard extends StatefulWidget {
+  const _WorkflowStatusCard();
+
+  @override
+  State<_WorkflowStatusCard> createState() => _WorkflowStatusCardState();
+}
+
+class _WorkflowStatusCardState extends State<_WorkflowStatusCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3600),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return GlowCard(
+      padding: const EdgeInsets.all(14),
+      glow: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.account_tree_outlined,
+                size: 18,
+                color: AppColors.violetBright,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Recap workflow',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const Text(
+                'LIVE',
+                style: TextStyle(
+                  color: AppColors.aqua,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'System prompt enabled — the recap pipeline runs in this order.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 96,
+            width: double.infinity,
+            child: AnimatedBuilder(
+              animation: _ctrl,
+              builder: (context, _) => CustomPaint(
+                painter: _WorkflowPainter(progress: _ctrl.value),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WorkflowPainter extends CustomPainter {
+  _WorkflowPainter({required this.progress});
+
+  final double progress;
+
+  static const labels = [
+    'Input',
+    'Analyze',
+    'Script',
+    'Voice',
+    'Render',
+    'Export',
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const n = 6;
+    final y = size.height * 0.42;
+    final xs = [for (var i = 0; i < n; i++) size.width * (i / (n - 1))];
+
+    final edge = Paint()
+      ..color = Colors.white24
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    for (var i = 0; i < n - 1; i++) {
+      canvas.drawLine(Offset(xs[i], y), Offset(xs[i + 1], y), edge);
+    }
+
+    final raw = progress * (n - 1);
+    final seg = raw.floor().clamp(0, n - 2);
+    final t = raw - seg;
+    final px = xs[seg] + (xs[seg + 1] - xs[seg]) * t;
+    canvas.drawCircle(
+      Offset(px, y),
+      10,
+      Paint()
+        ..color = AppColors.violetBright.withValues(alpha: 0.45)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+    );
+    canvas.drawCircle(Offset(px, y), 4, Paint()..color = AppColors.violetBright);
+
+    final activeIndex = (raw).round().clamp(0, n - 1);
+    for (var i = 0; i < n; i++) {
+      final active = i == activeIndex;
+      canvas.drawCircle(
+        Offset(xs[i], y),
+        7,
+        Paint()
+          ..style = PaintingStyle.fill
+          ..color = active ? AppColors.violet : AppColors.darkSurfaceHigh,
+      );
+      canvas.drawCircle(
+        Offset(xs[i], y),
+        7,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = active ? AppColors.violetBright : Colors.white24,
+      );
+      final tp = TextPainter(
+        text: TextSpan(
+          text: labels[i],
+          style: TextStyle(
+            color: Colors.white54,
+            fontSize: 8.5,
+            fontWeight: active ? FontWeight.w800 : FontWeight.w500,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(
+        canvas,
+        Offset(xs[i] - tp.width / 2, y + 12),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WorkflowPainter old) =>
+      old.progress != progress;
 }

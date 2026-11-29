@@ -145,7 +145,7 @@ class _SubtitleStudioScreenState extends ConsumerState<SubtitleStudioScreen> {
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
-                  onPressed: () => context.go(GoRoutes.subtitles),
+                  onPressed: () => context.go(GoRoutes.editor),
                   icon: const Icon(Icons.file_open_outlined, size: 18),
                   label: const Text('Open Subtitles feature (import SRT/VTT)'),
                 ),
@@ -195,7 +195,7 @@ class _SubtitleStudioScreenState extends ConsumerState<SubtitleStudioScreen> {
                 PsButton.primary(
                   label: 'AI Translate ($cueCount cues)',
                   icon: Icons.translate_rounded,
-                  onPressed: () => context.go(GoRoutes.subtitles),
+                  onPressed: () => context.go(GoRoutes.editor),
                 ),
               ] else ...[
                 PsSectionHeader(

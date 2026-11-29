@@ -13,8 +13,8 @@ import '../features/dashboard/main_scaffold.dart';
 import '../features/dashboard/dashboard_screen.dart';
 import '../features/docs/docs_screen.dart';
 import '../features/movie_recap/auto_edit_engine_screen.dart';
-import '../features/movie_recap/motion_effects_screen.dart';
 import '../features/movie_recap/movie_analysis_screen.dart';
+import '../features/movie_recap/motion_effects_screen.dart';
 import '../features/movie_recap/movie_recap_home_screen.dart';
 import '../features/movie_recap/movie_script_screen.dart';
 import '../features/movie_recap/movie_video_import_screen.dart';
@@ -24,7 +24,6 @@ import '../features/editor/editor_screen.dart';
 import '../features/recap/generate_recap_screen.dart';
 import '../features/render/render_screen.dart';
 import '../features/settings/settings_screen.dart';
-import '../features/subtitles/subtitles_screen.dart';
 import '../shared/models/movie_recap.dart';
 import 'providers.dart';
 
@@ -49,7 +48,6 @@ abstract class GoRoutes {
   static const movieAutoEngine = '/app/movie-autoengine';
 
   static const editor = '/app/editor';
-  static const subtitles = '/app/subtitles';
   static const render = '/app/render';
   static const apiKeys = '/app/api-keys';
   static const settings = '/app/settings';
@@ -149,10 +147,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: GoRoutes.editor,
             builder: (context, state) => const EditorScreen(),
-          ),
-          GoRoute(
-            path: GoRoutes.subtitles,
-            builder: (context, state) => const SubtitlesScreen(),
           ),
           GoRoute(
             path: GoRoutes.render,

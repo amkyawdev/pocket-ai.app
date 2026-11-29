@@ -81,6 +81,55 @@ final adminUsersProvider = FutureProvider.autoDispose<List<AdminUser>>((ref) {
   return ref.read(adminUsersRepositoryProvider).listUsers();
 });
 
+// ---- Dashboard recent -----------------------------------------------------
+enum DashboardRecentKind { recap, movie }
+
+class DashboardRecentItem {
+  const DashboardRecentItem({
+    required this.id,
+    required this.title,
+    required this.status,
+    required this.updatedAt,
+    required this.kind,
+  });
+
+  final String id;
+  final String title;
+  final String status;
+  final DateTime updatedAt;
+  final DashboardRecentKind kind;
+}
+
+/// Merges both project stores (recap + automatic movie recap) so the dashboard
+/// "Recent" list reflects everything the user has actually worked on.
+final dashboardRecentProvider = FutureProvider<List<DashboardRecentItem>>(
+  (ref) async {
+    final projects = await ref.read(projectRepositoryProvider).list();
+    final movieRepo = MovieRecapRepository(ref.watch(jsonStoreProvider));
+    final movies = await movieRepo.list();
+    final items = <DashboardRecentItem>[
+      for (final p in projects)
+        DashboardRecentItem(
+          id: p.id,
+          title: p.title,
+          status: p.status,
+          updatedAt: p.updatedAt,
+          kind: DashboardRecentKind.recap,
+        ),
+      for (final movie in movies)
+        DashboardRecentItem(
+          id: movie.id,
+          title: movie.title,
+          status: movie.status.isNotEmpty ? movie.status : 'draft',
+          updatedAt: movie.updatedAt ?? movie.createdAt ?? DateTime.now(),
+          kind: DashboardRecentKind.movie,
+        ),
+    ];
+    items.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return items;
+  },
+);
+
 final subtitleRepositoryProvider = Provider<SubtitleRepository>(
   (ref) => SubtitleRepository(ref.watch(locationsProvider)),
 );
