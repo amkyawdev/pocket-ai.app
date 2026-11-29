@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
@@ -96,7 +97,27 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     _video?.removeListener(_onTick);
     _video?.dispose();
     _titleCtrl.dispose();
+    _restoreSystemChrome();
     super.dispose();
+  }
+
+  void _enterFullscreen() {
+    setState(() => _fullscreen = true);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  }
+
+  void _exitFullscreen() {
+    setState(() => _fullscreen = false);
+    _restoreSystemChrome();
+  }
+
+  void _restoreSystemChrome() {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
   }
 
   void _onTick() {
@@ -274,92 +295,124 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       for (final c in _timeline.model.allClips())
         if (c.style.isNotEmpty) c.id: c.style,
     };
-    return Column(
-      children: [
-        _EditorTopBar(
-          titleController: _titleCtrl,
-          initialTitle: project?.title ?? 'Untitled project',
-          ratio: _ratio,
-          canUndo: _timeline.canUndo,
-          canRedo: _timeline.canRedo,
-          onToggleRatio: () => _cycleRatio(),
-          onUndo: () => _timeline.undo(),
-          onRedo: () => _timeline.redo(),
-          onExport: _openExport,
-        ),
-        Expanded(
-          flex: 8,
-          child: _previewStage(context, project),
-        ),
-        _PlaybackBar(
-          video: _video,
-          onPick: _pickVideo,
-          onFullscreen: () => setState(() => _fullscreen = true),
-        ),
-        _TimelineRack(
-          durationMs: _durationMs,
-          playheadMs: _timeline.playheadMs,
-          pxPerSecond: _pxPerSecond,
-          selectedClipId: _timeline.selectedClipId,
-          mutedIds: mutedIds,
-          subtitlePresets: subtitleStyles,
-          draftStartMs: _draftStartMs,
-          draftTrimStartMs: _draftTrimStartMs,
-          draftTrimEndMs: _draftTrimEndMs,
-          model: _timeline.model,
-          onZoom: (delta) => setState(
-            () =>
-                _pxPerSecond = (_pxPerSecond * delta).clamp(24.0, 240.0).toDouble(),
+    final topBar = _EditorTopBar(
+      titleController: _titleCtrl,
+      initialTitle: project?.title ?? 'Untitled project',
+      ratio: _ratio,
+      canUndo: _timeline.canUndo,
+      canRedo: _timeline.canRedo,
+      onToggleRatio: () => _cycleRatio(),
+      onUndo: () => _timeline.undo(),
+      onRedo: () => _timeline.redo(),
+      onExport: _openExport,
+    );
+    final preview = _previewStage(context, project);
+    final playback = _PlaybackBar(
+      video: _video,
+      onPick: _pickVideo,
+      onFullscreen: _enterFullscreen,
+    );
+    final timeline = _TimelineRack(
+      durationMs: _durationMs,
+      playheadMs: _timeline.playheadMs,
+      pxPerSecond: _pxPerSecond,
+      selectedClipId: _timeline.selectedClipId,
+      mutedIds: mutedIds,
+      subtitlePresets: subtitleStyles,
+      draftStartMs: _draftStartMs,
+      draftTrimStartMs: _draftTrimStartMs,
+      draftTrimEndMs: _draftTrimEndMs,
+      model: _timeline.model,
+      onZoom: (delta) => setState(
+        () => _pxPerSecond = (_pxPerSecond * delta).clamp(24.0, 240.0).toDouble(),
+      ),
+      onSeek: _timeline.seek,
+      onSelect: (id) {
+        setState(() {
+          _draftStartMs = null;
+          _draftTrimStartMs = null;
+          _draftTrimEndMs = null;
+          _timeline.select(id);
+        });
+      },
+      onMoveDraft: (v) => setState(() => _draftStartMs = v),
+      onMoveEnd: _commitMove,
+      onTrimDraft: (s, e) => setState(() {
+        _draftTrimStartMs = s;
+        _draftTrimEndMs = e;
+      }),
+      onTrimEnd: _commitTrim,
+    );
+    final toolbar = _EditorToolbar(
+      selected: _selected,
+      muted: mutedIds,
+      onMedia: _pickVideo,
+      onAddVoice: () => _addClip(
+        ClipType.voiceover,
+        'Voiceover ${_timeline.model.tracks.firstWhere((t) => t.type == ClipType.voiceover, orElse: () => const TimelineTrack(type: ClipType.video, clips: [])).clips.length + 1}',
+      ),
+      onAddSubtitles: _openSubtitles,
+      onAddBgm: () => _addClip(ClipType.audio, 'Music / BGM'),
+      onCycleRatio: () => _cycleRatio(),
+      onSplit: () => _timeline.splitAtPlayhead(),
+      onTrim: _openTrimSheet,
+      onSpeed: _openSpeedSheet,
+      onToggleMute: _toggleMute,
+      onDelete: () => _timeline.deleteSelected(),
+      onReplace: _pickVideo,
+      onEditSubtitle: _openSubtitleEdit,
+      onSubtitlePreset: _openSubtitlePresetSheet,
+      onSyncSubtitle: _syncSubtitleToVoice,
+      onVoiceVolume: _openVoiceSheet,
+      onRegenerateTts: () {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'TTS provider is not configured. Add a key in API Keys & Models.',
+            ),
           ),
-          onSeek: _timeline.seek,
-          onSelect: (id) {
-            setState(() {
-              _draftStartMs = null;
-              _draftTrimStartMs = null;
-              _draftTrimEndMs = null;
-              _timeline.select(id);
-            });
-          },
-          onMoveDraft: (v) => setState(() => _draftStartMs = v),
-          onMoveEnd: _commitMove,
-          onTrimDraft: (s, e) => setState(() {
-            _draftTrimStartMs = s;
-            _draftTrimEndMs = e;
-          }),
-          onTrimEnd: _commitTrim,
-        ),
-        _EditorToolbar(
-          selected: _selected,
-          muted: mutedIds,
-          onMedia: _pickVideo,
-          onAddVoice: () => _addClip(
-            ClipType.voiceover,
-            'Voiceover ${_timeline.model.tracks.firstWhere((t) => t.type == ClipType.voiceover, orElse: () => const TimelineTrack(type: ClipType.video, clips: [])).clips.length + 1}',
-          ),
-          onAddSubtitles: _openSubtitles,
-          onAddBgm: () => _addClip(ClipType.audio, 'Music / BGM'),
-          onCycleRatio: () => _cycleRatio(),
-          onSplit: () => _timeline.splitAtPlayhead(),
-          onTrim: _openTrimSheet,
-          onSpeed: _openSpeedSheet,
-          onToggleMute: _toggleMute,
-          onDelete: () => _timeline.deleteSelected(),
-          onReplace: _pickVideo,
-          onEditSubtitle: _openSubtitleEdit,
-          onSubtitlePreset: _openSubtitlePresetSheet,
-          onSyncSubtitle: _syncSubtitleToVoice,
-          onVoiceVolume: _openVoiceSheet,
-          onRegenerateTts: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'TTS provider is not configured. Add a key in API Keys & Models.',
+        );
+      },
+    );
+    final controls = <Widget>[playback, timeline, toolbar];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final landscape = constraints.maxWidth > constraints.maxHeight &&
+            constraints.maxWidth >= 640;
+        if (landscape) {
+          return Column(
+            children: [
+              topBar,
+              Expanded(
+                child: Row(
+                  children: [
+                    Expanded(flex: 3, child: preview),
+                    const VerticalDivider(width: 1),
+                    Expanded(
+                      flex: 2,
+                      child: SingleChildScrollView(
+                        child: Column(children: controls),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            );
-          },
-        ),
-      ],
+            ],
+          );
+        }
+        return Column(
+          children: [
+            topBar,
+            Expanded(child: preview),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(children: controls),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -661,7 +714,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 tooltip: 'Exit fullscreen',
                 icon: const Icon(Icons.fullscreen_exit_rounded),
                 color: Colors.white70,
-                onPressed: () => setState(() => _fullscreen = false),
+                onPressed: _exitFullscreen,
               ),
             ),
           ],
