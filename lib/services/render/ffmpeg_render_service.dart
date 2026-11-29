@@ -203,8 +203,13 @@ class FfmpegRenderService implements RenderService {
         ? '-ss ${(trimStartMs / 1000).toStringAsFixed(3)} '
               '-to ${(trimEndMs / 1000).toStringAsFixed(3)} '
         : '';
+    final (encodePresetName, crf) = switch (preset.encodePreset) {
+      'fast' => ('veryfast', 26),
+      'high' => ('slow', 18),
+      _ => ('medium', 23),
+    };
     return '-y ${trim}-i "$input" -vf "$vf" ${af}-r ${preset.fps} -c:v libx264 '
-        '-preset medium -crf 23 -pix_fmt yuv420p -c:a aac -b:a 192k '
+        '-preset $encodePresetName -crf $crf -pix_fmt yuv420p -c:a aac -b:a 192k '
         '-movflags +faststart "$output"';
   }
 

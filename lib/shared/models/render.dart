@@ -44,6 +44,7 @@ class RenderPreset {
     this.subtitleStyle = 'bordered',
     this.voice = '',
     this.speed = 1.0,
+    this.encodePreset = 'balanced',
   });
 
   final String ratio;
@@ -54,6 +55,9 @@ class RenderPreset {
   final String subtitleStyle;
   final String voice;
   final double speed;
+
+  /// Speed/quality trade-off: 'fast' | 'balanced' | 'high'.
+  final String encodePreset;
 
   ({int width, int height}) get dimensions => Ratios.dimensions(ratio, quality);
 
@@ -68,6 +72,7 @@ class RenderPreset {
     String? subtitleStyle,
     String? voice,
     double? speed,
+    String? encodePreset,
   }) => RenderPreset(
     ratio: ratio ?? this.ratio,
     quality: quality ?? this.quality,
@@ -77,6 +82,7 @@ class RenderPreset {
     subtitleStyle: subtitleStyle ?? this.subtitleStyle,
     voice: voice ?? this.voice,
     speed: speed ?? this.speed,
+    encodePreset: encodePreset ?? this.encodePreset,
   );
 
   Map<String, dynamic> toJson() => {
@@ -88,6 +94,7 @@ class RenderPreset {
     'subtitleStyle': subtitleStyle,
     'voice': voice,
     'speed': speed,
+    'encodePreset': encodePreset,
   };
 
   static RenderPreset fromJson(Map<String, dynamic> json) => RenderPreset(
@@ -99,6 +106,7 @@ class RenderPreset {
     subtitleStyle: json['subtitleStyle'] as String? ?? 'bordered',
     voice: json['voice'] as String? ?? '',
     speed: (json['speed'] as num?)?.toDouble() ?? 1.0,
+    encodePreset: json['encodePreset'] as String? ?? 'balanced',
   );
 }
 
