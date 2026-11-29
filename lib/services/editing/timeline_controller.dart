@@ -164,6 +164,19 @@ class TimelineController extends ChangeNotifier {
     _commit(_model.upsert(clip.copyWith(style: style)));
   }
 
+  /// Replaces every clip on [type]'s track with [clips] in a single undo step
+  /// (used when applying imported SRT cues to the subtitle track).
+  void replaceTrackClips(ClipType type, List<TimelineClip> clips) {
+    final tracks = <TimelineTrack>[
+      for (final t in _model.tracks)
+        if (t.type == type) t.withClips(clips) else t,
+    ];
+    if (!tracks.any((t) => t.type == type)) {
+      tracks.add(TimelineTrack(type: type, clips: clips));
+    }
+    _commit(_model.withTracks(tracks));
+  }
+
   void select(String? clipId) {
     if (_selectedClipId == clipId) return;
     _selectedClipId = clipId;

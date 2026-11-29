@@ -14,6 +14,7 @@ import '../../services/editing/timeline_controller.dart';
 import '../../services/editing/timeline_editor.dart';
 import '../../shared/design/ps_design.dart';
 import '../../shared/models/movie_recap.dart';
+import '../../shared/models/subtitle.dart';
 import '../../shared/models/timeline.dart';
 import '../../shared/widgets/placeholder_thumbnail.dart';
 import '../../shared/widgets/ps_button.dart';
@@ -47,6 +48,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   double _pxPerSecond = 60;
   bool _fullscreen = false;
 
+  SubtitleDocument? _subtitleDoc;
   int? _draftStartMs;
   int? _draftTrimStartMs;
   int? _draftTrimEndMs;
@@ -447,7 +449,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     final presetStyle = _selected?.type == ClipType.subtitle
         ? _selected!.style
         : null;
-    final doc = ref.read(subtitlesControllerProvider).doc;
+    final doc = _subtitleDoc ?? ref.read(subtitlesControllerProvider).doc;
     if (doc != null) {
       for (final cue in doc.cues) {
         if (ms >= cue.startMs && ms < cue.endMs) return cue.text;
@@ -560,12 +562,18 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   }
 
   void _openSubtitles() {
+    // Re-seed the editor with the previously applied cues so reopening the
+    // dialog continues editing instead of starting from an empty document.
+    final seed = _subtitleDoc;
+    if (seed != null) {
+      ref.read(subtitlesControllerProvider.notifier).loadDocument(seed);
+    }
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => FractionallySizedBox(
+      builder: (sheetContext) => FractionallySizedBox(
         heightFactor: 0.62,
         child: Container(
           margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
@@ -585,10 +593,20 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 leading: const Icon(Icons.closed_caption_outlined),
                 title: const Text('Subtitles & translate'),
                 subtitle: const Text('Live stream editing over the preview'),
-                trailing: IconButton(
-                  tooltip: 'Close subtitles',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () => _applySubtitles(sheetContext),
+                      icon: const Icon(Icons.save_rounded, size: 18),
+                      label: const Text('Save'),
+                    ),
+                    IconButton(
+                      tooltip: 'Close subtitles',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                    ),
+                  ],
                 ),
               ),
               const Expanded(child: SubtitlesScreen()),
@@ -597,6 +615,50 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
         ),
       ),
     );
+  }
+
+  /// Saves the imported/edited subtitles and applies them to the timeline so
+  /// they appear on the subtitle track and in the preview (survives closing the
+  /// dialog).
+  Future<void> _applySubtitles(BuildContext sheetContext) async {
+    final doc = ref.read(subtitlesControllerProvider).doc;
+    if (doc == null || doc.cues.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Import an .srt or .txt file first, then Save.'),
+        ),
+      );
+      return;
+    }
+    // Persist an .srt copy next to the other subtitle files.
+    try {
+      await ref.read(subtitleRepositoryProvider).saveSrt(doc);
+    } catch (_) {
+      // Persistence failure shouldn't block applying to the timeline.
+    }
+    final clips = <TimelineClip>[
+      for (var i = 0; i < doc.cues.length; i++)
+        TimelineClip(
+          id: 'sub_${i + 1}',
+          type: ClipType.subtitle,
+          label: doc.cues[i].text,
+          startMs: doc.cues[i].startMs,
+          durationMs: (doc.cues[i].endMs - doc.cues[i].startMs)
+              .clamp(1, 1 << 30),
+          payload: doc.cues[i].text,
+          colorSeed: i,
+        ),
+    ];
+    _timeline.replaceTrackClips(ClipType.subtitle, clips);
+    setState(() => _subtitleDoc = doc);
+    if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Applied ${clips.length} subtitle cues to the timeline.'),
+        ),
+      );
+    }
   }
 
   // ---- preview ------------------------------------------------------------

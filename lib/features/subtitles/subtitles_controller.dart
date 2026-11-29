@@ -60,6 +60,12 @@ class SubtitlesController extends StateNotifier<SubtitlesState> {
   final SubtitleRepository _repo;
   final SubtitleTranslationService _translation;
 
+  /// Seeds the editor with an already-applied document (e.g. reopening the
+  /// subtitle dialog after applying cues to the timeline).
+  void loadDocument(SubtitleDocument doc) {
+    state = SubtitlesState(doc: doc);
+  }
+
   Future<bool> importFile() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
