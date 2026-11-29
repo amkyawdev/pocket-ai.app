@@ -97,29 +97,35 @@ class FfmpegCommandBuilder {
       lastVideo = '[vout2]';
     }
 
-    // Audio: optionally mix narration/background music.
-    final audioMix = <String>['[0:a]'];
-    var audioStart = 1;
-    for (var i = 0; i < (audioInputs?.length ?? 0); i++) {
-      audioMix.add('[${audioStart + i}:a]');
-    }
-    for (var i = 0; i < (narrationPath?.length ?? 0); i++) {
-      audioMix.add('[${audioStart + (audioInputs?.length ?? 0) + i}:a]');
-    }
+    // Audio: mix narration/BGM or retime when needed. When there is no extra
+    // audio and no speed change we keep the source audio with an optional map,
+    // so a silent source video still renders (instead of failing on [0:a]).
+    final extraAudio =
+        (audioInputs?.isNotEmpty ?? false) ||
+        (narrationPath?.isNotEmpty ?? false);
+    final needsAudioFilter = extraAudio || preset.speed != 1.0;
+    if (needsAudioFilter) {
+      final audioMix = <String>['[0:a]'];
+      var audioStart = 1;
+      for (var i = 0; i < (audioInputs?.length ?? 0); i++) {
+        audioMix.add('[${audioStart + i}:a]');
+      }
+      for (var i = 0; i < (narrationPath?.length ?? 0); i++) {
+        audioMix.add('[${audioStart + (audioInputs?.length ?? 0) + i}:a]');
+      }
 
-    if (preset.speed != 1.0 && audioMix.length == 1) {
-      // Single built-in audio track; just retime it.
-      filters.add('[0:a]atempo=${_num(preset.speed)}[aout]');
-    } else if (audioMix.length > 1) {
-      // amix of the listed audio inputs.
-      final mixInputs = audioMix.join();
-      filters.add(
-        '$mixInputs'
-        '${preset.speed != 1.0 ? 'atempo=${_num(preset.speed)},' : ''}'
-        'amix=inputs=${audioMix.length}:duration=longest:dropout_transition=2[aout]',
-      );
-    } else {
-      filters.add('[0:a]anull[aout]');
+      if (preset.speed != 1.0 && audioMix.length == 1) {
+        filters.add('[0:a]atempo=${_num(preset.speed)}[aout]');
+      } else if (audioMix.length > 1) {
+        final mixInputs = audioMix.join();
+        filters.add(
+          '$mixInputs'
+          '${preset.speed != 1.0 ? 'atempo=${_num(preset.speed)},' : ''}'
+          'amix=inputs=${audioMix.length}:duration=longest:dropout_transition=2[aout]',
+        );
+      } else {
+        filters.add('[0:a]anull[aout]');
+      }
     }
 
     final filterComplex = filters.join(';');
@@ -138,8 +144,7 @@ class FfmpegCommandBuilder {
     args.addAll([
       '-map',
       lastVideo,
-      '-map',
-      '[aout]',
+      if (needsAudioFilter) ...['-map', '[aout]'] else ...['-map', '0:a?'],
       '-c:v',
       'libx264',
       '-preset',
