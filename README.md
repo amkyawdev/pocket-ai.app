@@ -21,6 +21,19 @@ contains iOS project files.
 | HF providers | Backend-proxied Hugging Face translation (NLLB) and Burmese TTS candidates, with a model registry, chunked translation, SRT preservation, progress/cancel and error mapping | Server `HF_TOKEN` required (not configured here); all candidates are non-commercial or unknown-licence and disabled by default; live availability/quality unverified |
 | Backgrounds | Original cinematic PNG art for Get Started, Auth and Dashboard (`assets/background/`) with cover + scrim | Generated art; layout verified via headless render, not a physical device |
 
+## Scope refresh (audit + target structure)
+
+The product scope was refreshed. Because the repository is **Flutter**, the
+mandatory **Kotlin multi-module** target tree cannot be adopted without a
+framework migration (a full rewrite). Per the task rules we stopped before a
+destructive migration and documented it:
+
+- [`docs/FEATURE_AUDIT.md`](docs/FEATURE_AUDIT.md) — every required feature mapped to current implementation status.
+- [`docs/PROJECT_STRUCTURE.md`](docs/PROJECT_STRUCTURE.md) — the exact target Kotlin tree and per-module mapping to current Flutter code.
+- [`docs/KOTLIN_MIGRATION_PLAN.md`](docs/KOTLIN_MIGRATION_PLAN.md) — non-destructive migration options and the approval needed.
+
+The Flutter app remains the working implementation until a direction (A/B/C) is approved.
+
 ## Project structure
 
 ```text
