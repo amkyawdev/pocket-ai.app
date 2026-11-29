@@ -89,20 +89,23 @@ class DashboardScreen extends ConsumerWidget {
           ];
         }
         return [
-          GridView.count(
-            crossAxisCount: 2,
+          GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.05,
-            children: [
-              for (final item in items)
-                _RecentTile(
-                  item: item,
-                  onTap: () => _openRecent(context, ref, item),
-                ),
-            ],
+            itemCount: items.length,
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 320,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              mainAxisExtent: 200,
+            ),
+            itemBuilder: (context, i) {
+              final item = items[i];
+              return _RecentTile(
+                item: item,
+                onTap: () => _openRecent(context, ref, item),
+              );
+            },
           ),
           const SizedBox(height: 6),
         ];
@@ -139,17 +142,21 @@ class _QuickTools extends StatelessWidget {
       (Icons.description_outlined, 'Recap Script', GoRoutes.movieScript),
       (Icons.movie_filter_outlined, 'Render & Export', GoRoutes.render),
     ];
-    return GridView.count(
-      crossAxisCount: MediaQuery.sizeOf(context).width < 350 ? 2 : 3,
+    // Extent-based grid so labels never clip when the text scale grows.
+    return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 8,
-      childAspectRatio: 1.4,
-      children: [
-        for (final (icon, label, route) in tools)
-          _QuickToolTile(icon: icon, label: label, route: route),
-      ],
+      itemCount: tools.length,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 180,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        mainAxisExtent: 104,
+      ),
+      itemBuilder: (context, i) {
+        final (icon, label, route) = tools[i];
+        return _QuickToolTile(icon: icon, label: label, route: route);
+      },
     );
   }
 }
