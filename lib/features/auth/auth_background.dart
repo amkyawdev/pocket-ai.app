@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 import '../../app/theme/colors.dart';
 import '../../shared/widgets/page_background.dart';
 
-/// Auth hero background: dark gradient (or a configured remote image behind a
-/// dark overlay) with soft violet/blue glows.
+/// Auth hero background: an original cinematic "stealth" backdrop — top
+/// spotlight, diagonal light streaks and a vignette over the dark base, plus
+/// soft violet/blue glows. Drawn entirely in Flutter (no bundled artwork).
 class AuthBackground extends StatelessWidget {
   const AuthBackground({super.key, required this.child});
 
@@ -17,6 +18,12 @@ class AuthBackground extends StatelessWidget {
     return PageBackground(
       child: Stack(
         children: [
+          if (isDark)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _BackdropPainter()),
+              ),
+            ),
           if (isDark)
             Positioned(
               top: -120,
@@ -35,11 +42,74 @@ class AuthBackground extends StatelessWidget {
                 size: 340,
               ),
             ),
+          if (isDark)
+            Positioned(
+              top: 70,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: Center(
+                  child: Text(
+                    'POCKET STUDIO',
+                    style: TextStyle(
+                      fontSize: 40,
+                      height: 0.95,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 2,
+                      color: Colors.white.withValues(alpha: 0.05),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           SafeArea(child: child),
         ],
       ),
     );
   }
+}
+
+class _BackdropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+
+    // Top spotlight.
+    final spot = Paint()
+      ..shader = RadialGradient(
+        colors: [Colors.white.withValues(alpha: 0.10), Colors.transparent],
+        stops: const [0.0, 0.9],
+      ).createShader(
+        Rect.fromCircle(
+          center: Offset(size.width * 0.5, -size.height * 0.08),
+          radius: size.height * 0.72,
+        ),
+      );
+    canvas.drawRect(rect, spot);
+
+    // Diagonal light streaks.
+    final streak = Paint()
+      ..color = Colors.white.withValues(alpha: 0.025)
+      ..strokeWidth = 1.2;
+    for (var i = -size.height; i < size.width + size.height; i += 48) {
+      canvas.drawLine(
+        Offset(i.toDouble(), 0),
+        Offset(i + size.height * 0.45, size.height),
+        streak,
+      );
+    }
+
+    // Vignette to focus the center.
+    final vignette = Paint()
+      ..shader = RadialGradient(
+        colors: [Colors.transparent, Colors.black.withValues(alpha: 0.6)],
+        stops: const [0.5, 1.0],
+      ).createShader(rect);
+    canvas.drawRect(rect, vignette);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _Glow extends StatelessWidget {

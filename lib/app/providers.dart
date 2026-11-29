@@ -55,6 +55,7 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
     return CloudflareAuthRepository(
       baseUrl: cfUrl,
       tokenStore: VaultTokenStore(ref.watch(vaultProvider)),
+      prefs: ref.watch(prefsProvider),
     );
   }
   return LocalDemoAuthRepository(ref.watch(vaultProvider));

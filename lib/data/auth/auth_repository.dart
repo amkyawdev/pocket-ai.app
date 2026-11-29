@@ -59,12 +59,15 @@ class LocalDemoAuthRepository implements AuthRepository {
         return PsUser.fromJson(map!['user']);
       }
     }
-    // Single-user device: restore the only account you have.
+    // Single-user device: restore the only account you have, unless it was
+    // explicitly logged out (session == false).
     for (final key in keys) {
       final raw = await _vault.read(_vaultKey(key));
       if (raw == null) continue;
       final map = _decode(raw);
-      if (map?['user'] != null) return PsUser.fromJson(map!['user']);
+      if (map?['user'] != null && map?['session'] != false) {
+        return PsUser.fromJson(map!['user']);
+      }
     }
     return null;
   }

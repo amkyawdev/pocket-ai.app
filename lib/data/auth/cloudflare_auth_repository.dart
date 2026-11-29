@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/errors/app_exception.dart';
 import '../../core/network/api_client.dart';
@@ -19,13 +20,41 @@ class CloudflareAuthRepository implements AuthRepository {
     required String baseUrl,
     required TokenStore tokenStore,
     ApiClient? api,
+    SharedPreferences? prefs,
   }) : _base = baseUrl.replaceAll(RegExp(r'/+$'), ''),
        _tokens = tokenStore,
-       _api = api ?? ApiClient();
+       _api = api ?? ApiClient(),
+       _prefs = prefs;
 
   final String _base;
   final TokenStore _tokens;
   final ApiClient _api;
+
+  /// Non-secret profile cache so the session survives a cold start even when
+  /// `/api/me` can't be reached yet (network not ready). The token itself stays
+  /// in the secure vault.
+  final SharedPreferences? _prefs;
+
+  static const _cacheKey = 'cf_cached_user';
+
+  Future<void> _cacheUser(PsUser user) async {
+    await _prefs?.setString(_cacheKey, jsonEncode(user.toJson()));
+  }
+
+  PsUser? _readCachedUser() {
+    final raw = _prefs?.getString(_cacheKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? PsUser.fromJson(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _clearCache() async {
+    await _prefs?.remove(_cacheKey);
+  }
 
   String _idFor(String email) => 'cf_${email.hashCode.abs().toRadixString(16)}';
 
@@ -77,15 +106,22 @@ class CloudflareAuthRepository implements AuthRepository {
       );
       if (res.statusCode == 200) {
         final body = _decodeBody(res);
-        return _userFrom(body['user'] as Map<String, dynamic>? ?? {});
+        final user = _userFrom(body['user'] as Map<String, dynamic>? ?? {});
+        await _cacheUser(user);
+        return user;
       }
       if (res.statusCode == 401) {
+        // The server explicitly rejected the session — really log out.
         await _tokens.clear();
+        await _clearCache();
         return null;
       }
-      return null;
+      // Transient server error: keep the cached session instead of dropping it.
+      return _readCachedUser();
     } on AppException {
-      return null;
+      // Network not ready at cold start: restore from the cached profile so the
+      // user is not forced to log in again.
+      return _readCachedUser();
     }
   }
 
@@ -130,7 +166,9 @@ class CloudflareAuthRepository implements AuthRepository {
       if (token == null)
         throw ValidationException('Auth service returned no session.');
       await _tokens.write(token);
-      return _userFrom(body['user'] as Map<String, dynamic>? ?? {});
+      final user = _userFrom(body['user'] as Map<String, dynamic>? ?? {});
+      await _cacheUser(user);
+      return user;
     }
     _toException(body, res.statusCode);
     throw AppException('Login failed.');
@@ -150,6 +188,7 @@ class CloudflareAuthRepository implements AuthRepository {
       }
     }
     await _tokens.clear();
+    await _clearCache();
   }
 
   @override
@@ -176,6 +215,7 @@ class CloudflareAuthRepository implements AuthRepository {
       if (res.statusCode != 200) _toException(_decodeBody(res), res.statusCode);
     }
     await _tokens.clear();
+    await _clearCache();
   }
 
   Map<String, String> get _jsonHeaders => {'Content-Type': 'application/json'};
