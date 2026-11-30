@@ -15,6 +15,7 @@ import 'package:pocket_studio/domain/timeline/timeline_editor.dart';
 import 'package:pocket_studio/core/designsystem/design/ps_design.dart';
 import 'package:pocket_studio/domain/project/movie_recap.dart';
 import 'package:pocket_studio/media/subtitle-engine/subtitle.dart';
+import 'package:pocket_studio/media/transformer/media_engine_handoff.dart';
 import 'package:pocket_studio/domain/timeline/timeline.dart';
 import 'package:pocket_studio/core/designsystem/widgets/placeholder_thumbnail.dart';
 import 'package:pocket_studio/core/designsystem/widgets/ps_button.dart';
@@ -430,10 +431,30 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     });
   }
 
-  /// Opens the native Media3 media-engine proof-of-concept (inspect/trim/export
-  /// with real progress + output validation). Export still requires the
-  /// `EXPERIMENTAL_MEDIA3` build flag to be active.
-  void _openMedia3() => context.go(GoRoutes.mediaEngine);
+  /// Opens the native Media3 media engine preloaded with the current clip and
+  /// the previewed subtitle, so the subtitle can be burned into the export.
+  /// Export still requires the `EXPERIMENTAL_MEDIA3` build flag to be active.
+  void _openMedia3() {
+    final path = _loadedPath;
+    if (path == null || path.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Load a video before opening the Media3 engine.'),
+        ),
+      );
+      return;
+    }
+    final subtitle = _subtitleAt(_timeline.playheadMs);
+    final hasSubtitle =
+        _overlayEnabled && subtitle != null && subtitle.isNotEmpty;
+    final handoff = MediaEngineHandoff(
+      inputPath: path,
+      subtitleText: hasSubtitle ? subtitle : null,
+      subtitlePosition: MediaEngineHandoff.positionForOffset(_overlayOffset.dy),
+      subtitleFontSize: (_subtitleStyle.fontSize * 3).round().clamp(8, 200),
+    );
+    context.go(GoRoutes.mediaEngine, extra: handoff);
+  }
 
   void _clearVideo() {
     _loadGeneration++;

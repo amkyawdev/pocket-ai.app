@@ -193,6 +193,10 @@ class MediaEngineController extends StateNotifier<MediaEngineUiState> {
     state = state.copyWith(burnInPosition: position.clamp(0, 2));
   }
 
+  void updateBurnInFontSize(int fontSize) {
+    state = state.copyWith(burnInFontSize: fontSize.clamp(8, 200));
+  }
+
   Future<void> export() async {
     if (state.exporting || !mounted) return;
     final input = state.inputUri;

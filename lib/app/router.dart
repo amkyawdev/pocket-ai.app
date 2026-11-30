@@ -27,6 +27,7 @@ import 'package:pocket_studio/feature/editor/recap_generator/generate_recap_scre
 import 'package:pocket_studio/feature/rendering/render_screen.dart';
 import 'package:pocket_studio/feature/settings/settings_screen.dart';
 import 'package:pocket_studio/domain/project/movie_recap.dart';
+import 'package:pocket_studio/media/transformer/media_engine_handoff.dart';
 import 'package:pocket_studio/app/providers.dart';
 
 /// Root route names used by drawer / navigation.
@@ -162,7 +163,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: GoRoutes.mediaEngine,
-            builder: (context, state) => const MediaEngineScreen(),
+            builder: (context, state) => MediaEngineScreen(
+              handoff: state.extra is MediaEngineHandoff
+                  ? state.extra as MediaEngineHandoff
+                  : null,
+            ),
           ),
           GoRoute(
             path: GoRoutes.hf,

@@ -7,6 +7,7 @@ import 'package:pocket_studio/app/providers.dart';
 import 'package:pocket_studio/app/router.dart';
 import 'package:pocket_studio/core/designsystem/theme/colors.dart';
 import 'package:pocket_studio/feature/history/render_history_repository.dart';
+import 'package:pocket_studio/media/transformer/media_engine_handoff.dart';
 import 'package:pocket_studio/media/transformer/media_engine_models.dart';
 import 'package:pocket_studio/core/designsystem/design/ps_design.dart';
 import 'package:pocket_studio/core/designsystem/widgets/compact_action_button.dart';
@@ -19,7 +20,10 @@ import 'package:pocket_studio/feature/rendering/media_engine/media_engine_contro
 /// durable render-history list. Kept small on purpose — the full editor stays
 /// on the existing FFmpeg path.
 class MediaEngineScreen extends ConsumerStatefulWidget {
-  const MediaEngineScreen({super.key});
+  const MediaEngineScreen({super.key, this.handoff});
+
+  /// Optional prefill from the editor (current clip + previewed subtitle).
+  final MediaEngineHandoff? handoff;
 
   @override
   ConsumerState<MediaEngineScreen> createState() => _MediaEngineScreenState();
@@ -29,8 +33,17 @@ class _MediaEngineScreenState extends ConsumerState<MediaEngineScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(mediaEngineControllerProvider.notifier).init();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final controller = ref.read(mediaEngineControllerProvider.notifier);
+      await controller.init();
+      final handoff = widget.handoff;
+      if (handoff == null || !mounted) return;
+      await controller.selectInput(handoff.inputPath);
+      controller.updateBurnInPosition(handoff.subtitlePosition);
+      controller.updateBurnInFontSize(handoff.subtitleFontSize);
+      final text = handoff.subtitleText;
+      if (text != null && text.isNotEmpty) controller.updateBurnInText(text);
     });
   }
 

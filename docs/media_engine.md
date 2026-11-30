@@ -185,3 +185,12 @@ transitions, and render-history persistence.
     hardware GL compositing must be checked on a real device.
 - Hand-written GLSL effects (custom shaders) are **not** implemented; Media3's
   built-in effect/overlay pipeline is used instead of a duplicate GL engine.
+
+## Editor → Media3 handoff
+
+The editor's **Media3** tool navigates to the Media Engine screen with a
+`MediaEngineHandoff` (`lib/media/transformer/media_engine_handoff.dart`):
+current clip path, the previewed subtitle text, and a mapped font size/position
+(overlay Y → top/center/bottom). The Media Engine pre-fills the burn-in card so
+the user can export the clip with the subtitle encoded. The editor overlay
+remains preview-only; only the Media3 `BitmapOverlay` path encodes it.
