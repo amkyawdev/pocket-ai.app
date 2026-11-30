@@ -9,19 +9,21 @@ import 'package:pocket_studio/core/designsystem/theme/colors.dart';
 import 'package:pocket_studio/feature/audio/tts_repository.dart';
 import 'package:pocket_studio/core/designsystem/widgets/glow_card.dart';
 import 'package:pocket_studio/core/designsystem/widgets/section_header.dart';
+import 'package:pocket_studio/l10n/app_localizations.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        const SectionHeader(title: 'Appearance'),
+        SectionHeader(title: l10n.settingsAppearance),
         _ThemeSection(),
         const SizedBox(height: 18),
-        const SectionHeader(title: 'Language'),
+        SectionHeader(title: l10n.settingsLanguage),
         _LanguageSection(),
         const SizedBox(height: 18),
         const SectionHeader(title: 'Recap Engine'),
@@ -110,6 +112,7 @@ class _LanguageSection extends ConsumerWidget {
     final settings = ref.watch(settingsStoreProvider);
     final locale = ref.watch(localeProvider);
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     const languages = <String, String>{
       'en': 'English',
       'es': 'Español',
@@ -170,7 +173,7 @@ class _LanguageSection extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Interface language',
+                  l10n.settingsInterfaceLanguage,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -183,10 +186,19 @@ class _LanguageSection extends ConsumerWidget {
                   child: DropdownButton<String>(
                     isExpanded: true,
                     value: locale?.languageCode ?? 'system',
-                    items: const [
-                      DropdownMenuItem(value: 'system', child: Text('System')),
-                      DropdownMenuItem(value: 'en', child: Text('English')),
-                      DropdownMenuItem(value: 'my', child: Text('မြန်မာ')),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'system',
+                        child: Text(l10n.languageSystem),
+                      ),
+                      DropdownMenuItem(
+                        value: 'en',
+                        child: Text(l10n.languageEnglish),
+                      ),
+                      DropdownMenuItem(
+                        value: 'my',
+                        child: Text(l10n.languageMyanmar),
+                      ),
                     ],
                     onChanged: (v) {
                       if (v != null) ref.read(localeProvider.notifier).set(v);

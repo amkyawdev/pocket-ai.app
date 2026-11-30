@@ -61,4 +61,36 @@ void main() {
       expect(back.filter, 'warm');
     });
   });
+
+  group('crop geometry', () {
+    test('original keeps the full image', () {
+      final r = ImageEditSettings.centerCropRect(400, 300, 'original');
+      expect(r.left, 0);
+      expect(r.top, 0);
+      expect(r.width, 400);
+      expect(r.height, 300);
+    });
+
+    test('square crop is centred', () {
+      final r = ImageEditSettings.centerCropRect(400, 300, '1:1');
+      expect(r.width, 300);
+      expect(r.height, 300);
+      expect(r.left, 50);
+      expect(r.top, 0);
+    });
+
+    test('landscape output preserves aspect and long edge', () {
+      final s = ImageEditSettings.outputSizeFor(400, 300, '16:9', 1080);
+      expect(s.width, 1080);
+      expect(s.height, 608);
+      expect(s.width / s.height, closeTo(16 / 9, 0.01));
+    });
+
+    test('portrait output preserves aspect', () {
+      final s = ImageEditSettings.outputSizeFor(400, 300, '9:16', 720);
+      expect(s.height, 720);
+      expect(s.width, 405);
+    });
+  });
+
 }

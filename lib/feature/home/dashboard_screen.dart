@@ -13,6 +13,7 @@ import 'package:pocket_studio/core/designsystem/widgets/ps_button.dart';
 import 'package:pocket_studio/core/designsystem/widgets/ps_status_badge.dart';
 import 'package:pocket_studio/core/designsystem/widgets/section_header.dart';
 import 'package:pocket_studio/core/designsystem/widgets/state_views.dart';
+import 'package:pocket_studio/l10n/app_localizations.dart';
 
 /// Home: recent work (recap + movie recap projects) + New Recap + quick tools.
 class DashboardScreen extends ConsumerWidget {
@@ -148,16 +149,18 @@ class _QuickTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const tools = [
-      (Icons.auto_awesome_rounded, 'Auto Recap', GoRoutes.recap),
-      (Icons.movie_creation_outlined, 'Editing Studio', GoRoutes.editor),
-      (Icons.image_outlined, 'Image Editor', GoRoutes.images),
-      (Icons.architecture_rounded, 'Media Engine', GoRoutes.mediaEngine),
-      (Icons.hub_outlined, 'HF AI Models', GoRoutes.hf),
-      (Icons.key_outlined, 'API Keys & Models', GoRoutes.apiKeys),
-      (Icons.auto_fix_high_rounded, 'Motion Effects', GoRoutes.movieEffects),
-      (Icons.description_outlined, 'Recap Script', GoRoutes.movieScript),
-      (Icons.movie_filter_outlined, 'Render & Export', GoRoutes.render),
+    final l10n = AppLocalizations.of(context);
+    final tools = [
+      (Icons.auto_awesome_rounded, l10n.quickAutoRecap, GoRoutes.recap),
+      (Icons.movie_creation_outlined, l10n.quickEditingStudio, GoRoutes.editor),
+      (Icons.image_outlined, l10n.quickImageEditor, GoRoutes.images),
+      (Icons.history_rounded, l10n.quickRenderHistory, GoRoutes.history),
+      (Icons.architecture_rounded, l10n.quickMediaEngine, GoRoutes.mediaEngine),
+      (Icons.hub_outlined, l10n.quickHfModels, GoRoutes.hf),
+      (Icons.key_outlined, l10n.quickApiKeys, GoRoutes.apiKeys),
+      (Icons.auto_fix_high_rounded, l10n.quickMotionEffects, GoRoutes.movieEffects),
+      (Icons.description_outlined, l10n.quickRecapScript, GoRoutes.movieScript),
+      (Icons.movie_filter_outlined, l10n.quickRenderExport, GoRoutes.render),
     ];
     // Extent-based grid so labels never clip when the text scale grows.
     return GridView.builder(

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pocket_studio/app/providers.dart';
 import 'package:pocket_studio/app/router.dart';
 import 'package:pocket_studio/core/designsystem/theme/theme.dart';
+import 'package:pocket_studio/l10n/app_localizations.dart';
 
 /// Pocket Studio root widget. Encapsulates theme, localization and the router.
 class PocketStudioApp extends ConsumerWidget {
@@ -25,18 +26,12 @@ class PocketStudioApp extends ConsumerWidget {
       locale: locale,
       routerConfig: router,
       localizationsDelegates: const [
+        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      supportedLocales: const [
-        Locale('en'),
-        Locale('my'),
-        Locale('es'),
-        Locale('fr'),
-        Locale('id'),
-        Locale('th'),
-      ],
+      supportedLocales: AppLocalizations.supportedLocales,
     );
   }
 }

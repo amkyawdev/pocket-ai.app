@@ -1,9 +1,9 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -15,10 +15,11 @@ import 'package:pocket_studio/core/designsystem/widgets/compact_action_button.da
 import 'package:pocket_studio/core/designsystem/widgets/glow_card.dart';
 import 'package:pocket_studio/core/designsystem/widgets/ps_button.dart';
 import 'package:pocket_studio/feature/images/image_edit_settings.dart';
+import 'package:pocket_studio/l10n/app_localizations.dart';
 
 /// Image import + editing: pick an image, apply real colour filters /
-/// brightness / contrast / saturation / rotation, preview live, and save the
-/// edited result as a PNG into the app's media folder.
+/// brightness / contrast / saturation, crop to an aspect, choose an output
+/// resolution and save an aspect-preserving PNG into the app's media folder.
 class ImageEditorScreen extends ConsumerStatefulWidget {
   const ImageEditorScreen({super.key});
 
@@ -27,7 +28,6 @@ class ImageEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
-  final GlobalKey _previewKey = GlobalKey();
   File? _file;
   ImageEditSettings _settings = const ImageEditSettings();
   bool _saving = false;
@@ -53,27 +53,62 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
     if (file == null || _saving) return;
     setState(() => _saving = true);
     try {
-      await WidgetsBinding.instance.endOfFrame;
-      final boundary =
-          _previewKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) throw StateError('Preview not ready.');
-      final image = await boundary.toImage(pixelRatio: 2.0);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (bytes == null) throw StateError('Could not encode PNG.');
+      final bytes = await file.readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+
+      final rect = ImageEditSettings.centerCropRect(
+        image.width,
+        image.height,
+        _settings.cropAspect,
+      );
+      final out = ImageEditSettings.outputSizeFor(
+        image.width,
+        image.height,
+        _settings.cropAspect,
+        _settings.outputLongEdge,
+      );
+      final quarterTurns = _settings.rotationQuarterTurns % 4;
+      final swap = quarterTurns.isOdd;
+      final canvasW = swap ? out.height : out.width;
+      final canvasH = swap ? out.width : out.height;
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.translate(canvasW / 2, canvasH / 2);
+      canvas.rotate(quarterTurns * math.pi / 2);
+      canvas.translate(-out.width / 2, -out.height / 2);
+      final paint = Paint()
+        ..colorFilter = ColorFilter.matrix(_settings.colorMatrix())
+        ..filterQuality = FilterQuality.high;
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(rect.left, rect.top, rect.width, rect.height),
+        Rect.fromLTWH(0, 0, out.width.toDouble(), out.height.toDouble()),
+        paint,
+      );
+      final picture = recorder.endRecording();
+      final rendered = await picture.toImage(canvasW, canvasH);
+      final png = await rendered.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      rendered.dispose();
+      if (png == null) throw StateError('Could not encode PNG.');
+
       final dir = await ref.read(locationsProvider).media();
       final imagesDir = Directory('${dir.path}/images');
       if (!await imagesDir.exists()) await imagesDir.create(recursive: true);
-      final out = File(
+      final outFile = File(
         '${imagesDir.path}/edited_${DateTime.now().millisecondsSinceEpoch}.png',
       );
-      await out.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+      await outFile.writeAsBytes(png.buffer.asUint8List(), flush: true);
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _savedPath = out.path;
+        _savedPath = outFile.path;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved image: ${out.path}')),
+        SnackBar(content: Text('Saved ${canvasW}×$canvasH PNG: ${outFile.path}')),
       );
     } catch (e) {
       if (!mounted) return;
@@ -87,20 +122,22 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
     final file = _file;
+    final cropRatio = ImageEditSettings.aspectRatioValue(_settings.cropAspect);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
         Row(
           children: [
             IconButton(
-              tooltip: 'Back',
+              tooltip: l10n.back,
               icon: const Icon(Icons.arrow_back_rounded),
               onPressed: () => context.go(GoRoutes.dashboard),
             ),
             Expanded(
               child: Text(
-                'Image Editor',
+                l10n.titleImageEditor,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -125,7 +162,7 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
                 ),
                 const SizedBox(height: 10),
                 PsButton.primary(
-                  label: 'Choose image',
+                  label: l10n.chooseImage,
                   icon: Icons.folder_open_rounded,
                   expand: false,
                   onPressed: _pick,
@@ -138,11 +175,10 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
             padding: const EdgeInsets.all(10),
             child: Column(
               children: [
-                SizedBox(
-                  height: 320,
-                  width: double.infinity,
-                  child: RepaintBoundary(
-                    key: _previewKey,
+                if (cropRatio == null)
+                  SizedBox(
+                    height: 300,
+                    width: double.infinity,
                     child: ColoredBox(
                       color: Colors.black,
                       child: Center(
@@ -161,8 +197,25 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
                         ),
                       ),
                     ),
+                  )
+                else
+                  AspectRatio(
+                    aspectRatio: cropRatio,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: ColorFiltered(
+                        colorFilter: ColorFilter.matrix(_settings.colorMatrix()),
+                        child: RotatedBox(
+                          quarterTurns: _settings.rotationQuarterTurns,
+                          child: Image.file(
+                            file,
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.medium,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -174,6 +227,52 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
                         selected: _settings.filter == f,
                         onSelected: (_) => setState(
                           () => _settings = _settings.copyWith(filter: f),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          PsGlassCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Crop', style: theme.textTheme.labelMedium),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final a in ImageEditSettings.cropAspects)
+                      ChoiceChip(
+                        label: Text(
+                          ImageEditSettings.cropAspectLabels[a] ?? a,
+                        ),
+                        selected: _settings.cropAspect == a,
+                        onSelected: (_) => setState(
+                          () => _settings = _settings.copyWith(cropAspect: a),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text('Output size', style: theme.textTheme.labelMedium),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final e in ImageEditSettings.outputLongEdges)
+                      ChoiceChip(
+                        label: Text(
+                          ImageEditSettings.outputLongEdgeLabels[e] ?? '$e',
+                        ),
+                        selected: _settings.outputLongEdge == e,
+                        onSelected: (_) => setState(
+                          () => _settings = _settings.copyWith(
+                            outputLongEdge: e,
+                          ),
                         ),
                       ),
                   ],
@@ -247,7 +346,7 @@ class _ImageEditorScreenState extends ConsumerState<ImageEditorScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 PsButton.primary(
-                  label: _saving ? 'Saving…' : 'Save edited PNG',
+                  label: _saving ? 'Saving…' : l10n.saveEditedPng,
                   icon: Icons.save_alt_rounded,
                   onPressed: _saving ? null : _save,
                 ),

@@ -8,6 +8,8 @@ class ImageEditSettings {
     this.saturation = 1,
     this.rotationQuarterTurns = 0,
     this.filter = 'none',
+    this.cropAspect = 'original',
+    this.outputLongEdge = 0,
   });
 
   /// -1..1 (0 = unchanged).
@@ -25,7 +27,82 @@ class ImageEditSettings {
   /// none | mono | warm | cool | vivid
   final String filter;
 
+  /// original | 1:1 | 16:9 | 9:16 | 4:5
+  final String cropAspect;
+
+  /// 0 = keep original longest edge; otherwise target longest edge in px.
+  final int outputLongEdge;
+
   static const filters = ['none', 'mono', 'warm', 'cool', 'vivid'];
+  static const cropAspects = ['original', '1:1', '16:9', '9:16', '4:5'];
+  static const cropAspectLabels = {
+    'original': 'Original',
+    '1:1': '1:1',
+    '16:9': '16:9',
+    '9:16': '9:16',
+    '4:5': '4:5',
+  };
+  static const outputLongEdges = [0, 1080, 720, 480];
+  static const outputLongEdgeLabels = {
+    0: 'Original',
+    1080: '1080p',
+    720: '720p',
+    480: '480p',
+  };
+
+  static double? aspectRatioValue(String aspect) => switch (aspect) {
+    '1:1' => 1.0,
+    '16:9' => 16 / 9,
+    '9:16' => 9 / 16,
+    '4:5' => 4 / 5,
+    _ => null,
+  };
+
+  /// Centre-crop rectangle (in source pixels) for the chosen aspect.
+  static ({double left, double top, double width, double height}) centerCropRect(
+    int srcW,
+    int srcH,
+    String aspect,
+  ) {
+    if (srcW <= 0 || srcH <= 0) {
+      return (left: 0, top: 0, width: 1, height: 1);
+    }
+    final target = aspectRatioValue(aspect);
+    if (target == null) {
+      return (left: 0, top: 0, width: srcW.toDouble(), height: srcH.toDouble());
+    }
+    final srcRatio = srcW / srcH;
+    double w;
+    double h;
+    if (srcRatio > target) {
+      h = srcH.toDouble();
+      w = h * target;
+    } else {
+      w = srcW.toDouble();
+      h = w / target;
+    }
+    return (left: (srcW - w) / 2, top: (srcH - h) / 2, width: w, height: h);
+  }
+
+  /// Output pixel size for the crop + target longest edge (aspect preserved).
+  static ({int width, int height}) outputSizeFor(
+    int srcW,
+    int srcH,
+    String aspect,
+    int longEdge,
+  ) {
+    final rect = centerCropRect(srcW, srcH, aspect);
+    final ratio = rect.width / rect.height;
+    final base = longEdge <= 0
+        ? (rect.width > rect.height ? rect.width : rect.height)
+        : longEdge.toDouble();
+    final w = ratio >= 1 ? base : base * ratio;
+    final h = ratio >= 1 ? base / ratio : base;
+    return (
+      width: w.round().clamp(1, 8192),
+      height: h.round().clamp(1, 8192),
+    );
+  }
 
   static const filterLabels = {
     'none': 'None',
@@ -41,12 +118,16 @@ class ImageEditSettings {
     double? saturation,
     int? rotationQuarterTurns,
     String? filter,
+    String? cropAspect,
+    int? outputLongEdge,
   }) => ImageEditSettings(
     brightness: brightness ?? this.brightness,
     contrast: contrast ?? this.contrast,
     saturation: saturation ?? this.saturation,
     rotationQuarterTurns: rotationQuarterTurns ?? this.rotationQuarterTurns,
     filter: filter ?? this.filter,
+    cropAspect: cropAspect ?? this.cropAspect,
+    outputLongEdge: outputLongEdge ?? this.outputLongEdge,
   );
 
   ImageEditSettings rotate() => copyWith(
@@ -107,6 +188,8 @@ class ImageEditSettings {
     'saturation': saturation,
     'rotationQuarterTurns': rotationQuarterTurns,
     'filter': filter,
+    'cropAspect': cropAspect,
+    'outputLongEdge': outputLongEdge,
   };
 
   factory ImageEditSettings.fromJson(Map<String, dynamic> json) =>
@@ -116,5 +199,7 @@ class ImageEditSettings {
         saturation: (json['saturation'] as num?)?.toDouble() ?? 1,
         rotationQuarterTurns: (json['rotationQuarterTurns'] as num?)?.toInt() ?? 0,
         filter: json['filter'] as String? ?? 'none',
+        cropAspect: json['cropAspect'] as String? ?? 'original',
+        outputLongEdge: (json['outputLongEdge'] as num?)?.toInt() ?? 0,
       );
 }

@@ -25,7 +25,7 @@ Status legend: **Implemented** · **Partial** · **Missing**
 | 4a | Video import + playback | Implemented | `lib/features/editor/editor_screen.dart` (`video_player`) | File picker import |
 | 4b | Timeline/clip trim, split, reorder, delete, preview | Partial | `feature/editor/editor_screen.dart`, `domain/timeline/*` | Trim/split/delete/move + new Duplicate/Earlier/Later tools; clip thumbnails are placeholders |
 | 4c | Audio/voice input + editing | Partial | `lib/features/movie_recap/voice_audio_screen.dart`, `lib/services/tts/*`, editor voiceover track | Per-clip volume/speed UI; real audio import is limited |
-| 4d | Image input + editing | Implemented | `feature/images/image_editor_screen.dart`, `image_edit_settings.dart` | Pick image, filters (mono/warm/cool/vivid), brightness/contrast/saturation, rotate, save PNG |
+| 4d | Image input + editing | Implemented | `feature/images/image_editor_screen.dart`, `image_edit_settings.dart` | Filters, brightness/contrast/saturation, rotate, **crop aspect + output size**, aspect-preserving PNG export |
 | 4e | Stream/player editing + preview | Partial | `video_player` preview in editor | No stream-URL editing |
 | 4f | Movable on-player controls/overlays (drag/resize) | Partial | `_MovableSubtitleOverlay` in `feature/editor/editor_screen.dart` | Subtitle overlay is draggable + resizable in the preview (preview-only); other control types not yet movable |
 | 4g | Aspect ratio + output resolution | Partial | Editor ratio toggle (9:16/16:9/4:5); `RenderPreset` dimensions | No 1:1 in editor; resolution chosen at render |
@@ -38,10 +38,10 @@ Status legend: **Implemented** · **Partial** · **Missing**
 | 6d | English + Myanmar (provider-dependent) | Implemented | `lib/services/hf/hf_language_codes.dart` | NLLB is CC-BY-NC-4.0 (non-commercial), disabled by default |
 | 7a | Real render progress tied to job | Implemented | `lib/services/render/ffmpeg_render_service.dart` (FFmpeg stats), Media3 progress | — |
 | 7b | Cancel/retry/error states | Implemented | `render_controller.dart`, `render_screen.dart` | — |
-| 7c | Local render history persisted | Implemented | `feature/history/*` used by both Media3 and FFmpeg (`RenderController`) | Durable per-export records |
+| 7c | Local render history persisted | Implemented | `feature/history/*` + dedicated `render_history_screen.dart` (route `/app/history`) | Durable per-export records for both engines, with delete/refresh |
 | 8a | Settings: user/profile | Implemented | `lib/features/settings/settings_screen.dart` (Profile & privacy) | — |
 | 8b | API/provider configuration | Implemented | `lib/features/api_keys/api_keys_screen.dart`, settings “Recap Engine” | — |
-| 8c | Language EN / Myanmar | Implemented (runtime locale) | `localeProvider` + Settings “Interface language”; `MaterialApp.locale` | Switches Material/localisation locale at runtime; full app-string translation is incremental |
+| 8c | Language EN / Myanmar | Implemented (partial coverage) | gen-l10n (`lib/l10n/app_en.arb`, `app_my.arb`), `localeProvider`, Settings “Interface language” | Shell/dashboard/settings/history/image localized; other screens incremental (see docs/LOCALIZATION.md) |
 | 8d | Light/dark mode | Implemented | `themeModeProvider`, settings “Appearance” | — |
 | 8e | Documentation | Implemented | `lib/features/docs/docs_screen.dart` (`/app/docs`) | — |
 | 8f | About | Implemented | `lib/features/about/about_screen.dart` (`/app/about`) | — |
