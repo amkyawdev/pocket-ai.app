@@ -53,6 +53,13 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   int? _draftTrimStartMs;
   int? _draftTrimEndMs;
 
+  // Movable on-player subtitle overlay (preview). Position is normalised
+  // (0..1) within the preview surface; scale multiplies the base font size.
+  bool _overlayEnabled = true;
+  Offset _overlayOffset = const Offset(0.12, 0.76);
+  double _overlayScale = 1.0;
+  _SubtitleStyleConfig _subtitleStyle = const _SubtitleStyleConfig();
+
   VideoPlayerController? _video;
   bool _initializing = false;
   String? _error;
@@ -366,6 +373,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
       onMoveEarlier: () => _timeline.moveSelectedBy(-500),
       onMoveLater: () => _timeline.moveSelectedBy(500),
       onMedia3: _openMedia3,
+      onSubtitleStyle: _openSubtitleStyleSheet,
     );
     final controls = <Widget>[playback, timeline, toolbar];
 
@@ -563,6 +571,19 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     );
   }
 
+  Future<void> _openSubtitleStyleSheet() async {
+    final result = await showModalBottomSheet<_SubtitleStyleConfig>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => _SubtitleStyleSheet(initial: _subtitleStyle),
+    );
+    if (result != null && mounted) {
+      setState(() => _subtitleStyle = result);
+    }
+  }
+
   void _openSubtitles() {
     // Re-seed the editor with the previously applied cues so reopening the
     // dialog continues editing instead of starting from an empty document.
@@ -744,20 +765,26 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
             ),
             if (_ratio == _Ratio.portrait9x16)
               const Positioned.fill(child: IgnorePointer(child: _SafeZoneGuide())),
-            if (subtitle != null && subtitle.isNotEmpty)
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 14,
-                child: Center(
-                  child: _SubtitleChip(
-                    text: subtitle,
-                    preset: _selected?.type == ClipType.subtitle
-                        ? _selected!.style
-                        : null,
-                  ),
-                ),
+            if (_overlayEnabled)
+              _MovableSubtitleOverlay(
+                text: (subtitle != null && subtitle.isNotEmpty)
+                    ? subtitle
+                    : 'Subtitle preview',
+                offset: _overlayOffset,
+                scale: _overlayScale,
+                style: _subtitleStyle,
+                onMove: (o) => setState(() => _overlayOffset = o),
+                onScale: (s) => setState(() => _overlayScale = s),
               ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: _OverlayToggle(
+                enabled: _overlayEnabled,
+                onTap: () =>
+                    setState(() => _overlayEnabled = !_overlayEnabled),
+              ),
+            ),
           ],
         ),
       ),
@@ -1586,6 +1613,7 @@ class _EditorToolbar extends StatelessWidget {
     required this.onMoveEarlier,
     required this.onMoveLater,
     required this.onMedia3,
+    required this.onSubtitleStyle,
   });
 
   final TimelineClip? selected;
@@ -1610,6 +1638,7 @@ class _EditorToolbar extends StatelessWidget {
   final VoidCallback onMoveEarlier;
   final VoidCallback onMoveLater;
   final VoidCallback onMedia3;
+  final VoidCallback onSubtitleStyle;
 
   @override
   Widget build(BuildContext context) {
@@ -1733,6 +1762,7 @@ class _EditorToolbar extends StatelessWidget {
                     ],
                     ClipType.subtitle => [
                       _ToolChip(icon: Icons.edit_outlined, label: 'Edit text', onPressed: onEditSubtitle),
+                      _ToolChip(icon: Icons.text_format_rounded, label: 'Style', onPressed: onSubtitleStyle),
                       _ToolChip(icon: Icons.text_fields_rounded, label: 'Preset', onPressed: onSubtitlePreset),
                       _ToolChip(icon: Icons.sync_rounded, label: 'Sync to voice', onPressed: onSyncSubtitle),
                     ],
@@ -1879,54 +1909,6 @@ class _SubtitlePresets {
   static const mono = 'Mono';
 
   static const all = [classic, bold, neon, mono];
-
-  static const Map<String, TextStyle> styles = {
-    classic: TextStyle(
-      color: Colors.white,
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-      shadows: [Shadow(blurRadius: 4, color: Colors.black)],
-    ),
-    bold: TextStyle(
-      color: Colors.white,
-      fontSize: 14,
-      fontWeight: FontWeight.w900,
-      letterSpacing: 0.3,
-    ),
-    neon: TextStyle(
-      color: Color(0xFFBDF6FF),
-      fontSize: 13,
-      fontWeight: FontWeight.w700,
-      shadows: [Shadow(blurRadius: 9, color: AppColors.aqua)],
-    ),
-    mono: TextStyle(
-      color: Colors.white,
-      fontFamily: 'monospace',
-      fontSize: 12,
-      fontWeight: FontWeight.w500,
-    ),
-  };
-}
-
-class _SubtitleChip extends StatelessWidget {
-  const _SubtitleChip({required this.text, this.preset});
-
-  final String text;
-  final String? preset;
-
-  @override
-  Widget build(BuildContext context) {
-    final style =
-        _SubtitlePresets.styles[preset] ?? _SubtitlePresets.styles[_SubtitlePresets.classic]!;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(text, textAlign: TextAlign.center, style: style),
-    );
-  }
 }
 
 class _SafeZoneGuide extends StatelessWidget {
@@ -2340,6 +2322,420 @@ class _SubtitlePresetSheet extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ===========================================================================
+//  Movable subtitle overlay (preview) + style sheet
+// ===========================================================================
+
+/// Subtitle appearance used by the live preview overlay. This is a preview
+/// style; the encoded burn-in is configured in the Media3 export screen.
+class _SubtitleStyleConfig {
+  const _SubtitleStyleConfig({
+    this.fontFamily = 'Sans',
+    this.fontSize = 15,
+    this.bold = true,
+    this.italic = false,
+    this.color = Colors.white,
+    this.background = true,
+    this.alignment = 1,
+  });
+
+  final String fontFamily;
+  final double fontSize;
+  final bool bold;
+  final bool italic;
+  final Color color;
+  final bool background;
+
+  /// 0 = left, 1 = center, 2 = right.
+  final int alignment;
+
+  String? get resolvedFontFamily => switch (fontFamily) {
+    'Serif' => 'serif',
+    'Mono' => 'monospace',
+    _ => null,
+  };
+
+  TextAlign get textAlign => switch (alignment) {
+    0 => TextAlign.left,
+    2 => TextAlign.right,
+    _ => TextAlign.center,
+  };
+
+  _SubtitleStyleConfig copyWith({
+    String? fontFamily,
+    double? fontSize,
+    bool? bold,
+    bool? italic,
+    Color? color,
+    bool? background,
+    int? alignment,
+  }) => _SubtitleStyleConfig(
+    fontFamily: fontFamily ?? this.fontFamily,
+    fontSize: fontSize ?? this.fontSize,
+    bold: bold ?? this.bold,
+    italic: italic ?? this.italic,
+    color: color ?? this.color,
+    background: background ?? this.background,
+    alignment: alignment ?? this.alignment,
+  );
+}
+
+/// Draggable, resizable subtitle overlay drawn over the preview. Preview-only:
+/// the encoded burn-in path is Media3 `BitmapOverlay` in the Media Engine.
+class _MovableSubtitleOverlay extends StatelessWidget {
+  const _MovableSubtitleOverlay({
+    required this.text,
+    required this.offset,
+    required this.scale,
+    required this.style,
+    required this.onMove,
+    required this.onScale,
+  });
+
+  final String text;
+  final Offset offset;
+  final double scale;
+  final _SubtitleStyleConfig style;
+  final ValueChanged<Offset> onMove;
+  final ValueChanged<double> onScale;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final h = constraints.maxHeight;
+        final left = (offset.dx * w).clamp(0.0, w * 0.85);
+        final top = (offset.dy * h).clamp(0.0, h * 0.88);
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: left,
+              top: top,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onPanUpdate: (d) => onMove(
+                  Offset(
+                    ((left + d.delta.dx) / w).clamp(0.0, 0.85),
+                    ((top + d.delta.dy) / h).clamp(0.0, 0.88),
+                  ),
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      constraints: BoxConstraints(maxWidth: w * 0.8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: style.background
+                          ? BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.white24),
+                            )
+                          : null,
+                      child: Text(
+                        text,
+                        textAlign: style.textAlign,
+                        style: TextStyle(
+                          color: style.color,
+                          fontSize: style.fontSize * scale,
+                          fontWeight: style.bold
+                              ? FontWeight.w900
+                              : FontWeight.w500,
+                          fontStyle: style.italic
+                              ? FontStyle.italic
+                              : FontStyle.normal,
+                          fontFamily: style.resolvedFontFamily,
+                          shadows: const [
+                            Shadow(blurRadius: 5, color: Colors.black),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: -7,
+                      bottom: -7,
+                      child: GestureDetector(
+                        onPanUpdate: (d) => onScale(
+                          (scale + d.delta.dx / 120).clamp(0.6, 2.6),
+                        ),
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: AppColors.violet,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white70),
+                          ),
+                          child: const Icon(
+                            Icons.open_in_full_rounded,
+                            size: 10,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _OverlayToggle extends StatelessWidget {
+  const _OverlayToggle({required this.enabled, required this.onTap});
+
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.5),
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Icon(
+            enabled ? Icons.subtitles_rounded : Icons.subtitles_off_rounded,
+            size: 16,
+            color: enabled ? AppColors.aqua : Colors.white54,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SubtitleStyleSheet extends StatefulWidget {
+  const _SubtitleStyleSheet({required this.initial});
+  final _SubtitleStyleConfig initial;
+
+  @override
+  State<_SubtitleStyleSheet> createState() => _SubtitleStyleSheetState();
+}
+
+class _SubtitleStyleSheetState extends State<_SubtitleStyleSheet> {
+  late _SubtitleStyleConfig _draft = widget.initial;
+
+  static const _colors = <Color>[
+    Colors.white,
+    AppColors.amber,
+    AppColors.aqua,
+    AppColors.pink,
+    AppColors.electricBlueBright,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.darkBackgroundAlt,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Subtitle style',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            // Live preview.
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: _draft.background
+                      ? BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(8),
+                        )
+                      : null,
+                  child: Text(
+                    'Subtitle preview',
+                    textAlign: _draft.textAlign,
+                    style: TextStyle(
+                      color: _draft.color,
+                      fontSize: _draft.fontSize,
+                      fontWeight: _draft.bold
+                          ? FontWeight.w900
+                          : FontWeight.w500,
+                      fontStyle: _draft.italic
+                          ? FontStyle.italic
+                          : FontStyle.normal,
+                      fontFamily: _draft.resolvedFontFamily,
+                      shadows: const [
+                        Shadow(blurRadius: 5, color: Colors.black),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text('Font', style: theme.textTheme.labelMedium),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final f in const ['Sans', 'Serif', 'Mono'])
+                  ChoiceChip(
+                    label: Text(f),
+                    selected: _draft.fontFamily == f,
+                    onSelected: (_) => setState(
+                      () => _draft = _draft.copyWith(fontFamily: f),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text('Size ${_draft.fontSize.round()}', style: theme.textTheme.labelMedium),
+                Expanded(
+                  child: Slider(
+                    value: _draft.fontSize,
+                    min: 10,
+                    max: 30,
+                    divisions: 20,
+                    onChanged: (v) => setState(
+                      () => _draft = _draft.copyWith(fontSize: v),
+                    ),
+                  ),
+                ),
+                FilterChip(
+                  label: const Text('B'),
+                  selected: _draft.bold,
+                  onSelected: (v) => setState(
+                    () => _draft = _draft.copyWith(bold: v),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                FilterChip(
+                  label: const Text('I'),
+                  selected: _draft.italic,
+                  onSelected: (v) => setState(
+                    () => _draft = _draft.copyWith(italic: v),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text('Color', style: theme.textTheme.labelMedium),
+                const SizedBox(width: 10),
+                for (final c in _colors)
+                  GestureDetector(
+                    onTap: () => setState(
+                      () => _draft = _draft.copyWith(color: c),
+                    ),
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: c,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: _draft.color == c ? Colors.white : Colors.white24,
+                          width: _draft.color == c ? 2.5 : 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                Switch(
+                  value: _draft.background,
+                  onChanged: (v) => setState(
+                    () => _draft = _draft.copyWith(background: v),
+                  ),
+                ),
+                const Text('Box', style: TextStyle(fontSize: 12)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text('Align', style: theme.textTheme.labelMedium),
+                const SizedBox(width: 10),
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, icon: Icon(Icons.format_align_left_rounded, size: 16)),
+                    ButtonSegment(value: 1, icon: Icon(Icons.format_align_center_rounded, size: 16)),
+                    ButtonSegment(value: 2, icon: Icon(Icons.format_align_right_rounded, size: 16)),
+                  ],
+                  selected: {_draft.alignment},
+                  onSelectionChanged: (s) => setState(
+                    () => _draft = _draft.copyWith(alignment: s.first),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(context).pop(_draft),
+                    child: const Text('Apply style'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

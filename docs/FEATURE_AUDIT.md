@@ -27,11 +27,11 @@ Status legend: **Implemented** · **Partial** · **Missing**
 | 4c | Audio/voice input + editing | Partial | `lib/features/movie_recap/voice_audio_screen.dart`, `lib/services/tts/*`, editor voiceover track | Per-clip volume/speed UI; real audio import is limited |
 | 4d | Image input + editing | **Missing** | — | No image picker/feature module |
 | 4e | Stream/player editing + preview | Partial | `video_player` preview in editor | No stream-URL editing |
-| 4f | Movable on-player controls/overlays (drag/resize) | **Missing** | — | Not implemented (burn-in subtitles exist in Media Engine export, but no draggable preview overlay) |
+| 4f | Movable on-player controls/overlays (drag/resize) | Partial | `_MovableSubtitleOverlay` in `feature/editor/editor_screen.dart` | Subtitle overlay is draggable + resizable in the preview (preview-only); other control types not yet movable |
 | 4g | Aspect ratio + output resolution | Partial | Editor ratio toggle (9:16/16:9/4:5); `RenderPreset` dimensions | No 1:1 in editor; resolution chosen at render |
 | 5a | Subtitle editor: import/edit SRT | Implemented | `lib/features/subtitles/subtitles_screen.dart`, `lib/data/subtitles/srt_parser.dart`, `lib/features/movie_recap/subtitle_studio_screen.dart` | — |
-| 5b | Font, size, style, overlay position/layout | Partial | Media Engine `Burn-in subtitle` (size + bottom/center/top) | Editor-side font family/style model still missing |
-| 5c | Preview subtitle placement on player | **Missing** | — | Burn-in is export-only; no live placement preview |
+| 5b | Font, size, style, overlay position/layout | Partial | Editor `_SubtitleStyleSheet`/`_SubtitleStyleConfig` (font family, size, bold/italic, colour, box, align) + Media Engine burn-in (size + position) | Preview style is editor-state only; not yet persisted to project/export |
+| 5c | Preview subtitle placement on player | Implemented (preview) | `_MovableSubtitleOverlay` (drag + resize) over `VideoPlayer` | Live preview only; encoded burn-in uses Media3 overlay fields |
 | 6a | Subtitle translation: import files | Implemented | subtitles + HF controllers | SRT/TXT import |
 | 6b | Translate preserving SRT cue IDs/timestamps | Implemented | `lib/services/hf/hf_translation_service.dart` (`translateSrt`) | Legacy `translation_service.dart` is a separate path |
 | 6c | Export SRT + TXT | Partial | `SrtParser.serialize`; HF `translateSrt`/`translateTxt` write SRT/TXT | Ensure TXT export exposed in UI |
@@ -48,7 +48,7 @@ Status legend: **Implemented** · **Partial** · **Missing**
 | M1 | Media3 Transformer export | Implemented (opt-in) | `android/app/src/main/kotlin/.../media_engine/*`, `lib/services/media_engine/*` | `--dart-define=EXPERIMENTAL_MEDIA3=true` |
 | M2 | MediaCodec capability inspection | Implemented | `CodecCapabilities.kt` | Inspection only |
 | M3 | OpenGL ES overlays/effects incl. burned-in subtitles | Partial | `GlCapabilities.kt`, `BitmapOverlay`+`OverlayEffect` in `VideoTranscoder.kt` | GL capability inspection + OpenGL-backed burn-in subtitle overlay; custom GLSL effects not implemented |
-| M4 | Preview overlays vs encoded overlays distinction | Partial | Media3 docs note it; editor overlays absent | Needs explicit model when overlays are added |
+| M4 | Preview overlays vs encoded overlays distinction | Implemented (documented) | Editor preview overlay vs Media3 `BitmapOverlay` burn-in | Clearly separated: preview style is editor state; export burn-in is Media3 |
 | M5 | Reuse FFmpeg/Media3/IMG.LY, avoid duplicate engines | Partial | FFmpeg default + Media3 opt-in + HF | Ensure no third engine added |
 | M6 | No AssemblyAI | Confirmed absent | — | — |
 | M7 | Server-side credentials only | Implemented | Cloudflare Worker `HF_TOKEN`; `CF_AUTH_URL` | No client token field |
