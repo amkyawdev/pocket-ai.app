@@ -130,15 +130,19 @@ object CodecCapabilities {
         )
     }
 
-    fun capabilitiesMap(): Map<String, Any?> {
+    fun capabilitiesMap(context: android.content.Context): Map<String, Any?> {
         val (avcW, avcH, avcFps) = maxEncodingResolution(VIDEO_MIME_TYPES[0])
         val avc = avcEncoderStatus()
         val aac = aacEncoderStatus()
+        val glesVersion = GlCapabilities.glesVersion(context)
+        val openglSupported = GlCapabilities.supportsOpenGlEs(context)
         return mapOf(
             "platform" to "android",
             "media3Version" to MEDIA3_VERSION,
             "minDeviceApiLevelForCore" to 21,
             "deviceSdkInt" to Build.VERSION.SDK_INT,
+            "glesVersion" to glesVersion,
+            "openglSupported" to openglSupported,
             "codecs" to mapOf(
                 "videoEncoders" to videoEncoders(),
                 "videoDecoders" to videoDecoders(),
@@ -153,6 +157,10 @@ object CodecCapabilities {
                     "Media3 Transformer export: H.264/AAC available."
                 else
                     "No H.264 encoder found; Media3 will fall back to an alternative codec.",
+                if (openglSupported)
+                    "OpenGL ES $glesVersion available for Media3 effect/overlay compositing."
+                else
+                    "OpenGL ES 2.0+ not reported; GL-backed overlays may be unavailable.",
                 "Capabilities are device-specific and must be read on the target device.",
             ),
         )

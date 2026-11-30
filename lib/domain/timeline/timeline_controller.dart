@@ -144,6 +144,28 @@ class TimelineController extends ChangeNotifier {
     _commit(TimelineEditor.moveClip(_model, id, newStartMs));
   }
 
+  /// Nudges the selected clip by [deltaMs] (clamped at 0). Used by the
+  /// reorder/earlier-later editor tools.
+  void moveSelectedBy(int deltaMs) {
+    final clip = selectedClip;
+    if (clip == null) return;
+    final next = clip.startMs + deltaMs;
+    if (next < 0 || next == clip.startMs) return;
+    _commit(TimelineEditor.moveClip(_model, clip.id, next));
+  }
+
+  /// Duplicates the selected clip immediately after itself and selects the copy.
+  void duplicateSelected() {
+    final clip = selectedClip;
+    if (clip == null) return;
+    final copy = clip
+        .withId('${clip.id}_dup_${DateTime.now().microsecondsSinceEpoch}')
+        .copyWith(startMs: clip.endMs);
+    _commit(TimelineEditor.addClip(_model, copy));
+    _selectedClipId = copy.id;
+    notifyListeners();
+  }
+
   void applyFilter(String filter) {
     final id = _selectedClipId;
     if (id == null) return;

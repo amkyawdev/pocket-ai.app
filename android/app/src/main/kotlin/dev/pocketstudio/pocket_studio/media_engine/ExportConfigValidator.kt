@@ -25,6 +25,9 @@ object ExportConfigValidator {
         val fps: Int,
         val videoBitrate: Int,
         val audioBitrate: Int,
+        val subtitleText: String? = null,
+        val subtitleFontSize: Int = 48,
+        val subtitlePosition: Int = 0,
     )
 
     /**
@@ -95,6 +98,31 @@ object ExportConfigValidator {
             throw configError(Codes.INVALID_CONFIG, "bitrates must be >= 0")
         }
 
+        // Optional burned-in subtitle overlay (rendered through the Media3
+        // effect pipeline, which composites frames with OpenGL ES).
+        val rawSubtitle = (raw["subtitleText"] as? String)?.trim().orEmpty()
+        if (rawSubtitle.length > MAX_SUBTITLE_CHARS) {
+            throw configError(
+                Codes.INVALID_CONFIG,
+                "subtitleText exceeds $MAX_SUBTITLE_CHARS characters",
+            )
+        }
+        val subtitleText = rawSubtitle.takeIf { it.isNotEmpty() }
+        val subtitleFontSize = (raw["subtitleFontSize"] as? Number)?.toInt() ?: 48
+        if (subtitleFontSize < 8 || subtitleFontSize > 200) {
+            throw configError(Codes.INVALID_CONFIG, "subtitleFontSize must be in [8, 200]")
+        }
+        val subtitlePosition = (raw["subtitlePosition"] as? Number)?.toInt() ?: 0
+        if (subtitlePosition !in 0..2) {
+            throw configError(Codes.INVALID_CONFIG, "subtitlePosition must be 0 (bottom), 1 (center) or 2 (top)")
+        }
+        if (subtitleText != null && (width <= 0 || height <= 0)) {
+            throw configError(
+                Codes.INVALID_CONFIG,
+                "burned-in subtitles require explicit width and height",
+            )
+        }
+
         return ExportConfig(
             inputUri = inputUri,
             outputPath = outputPath,
@@ -105,8 +133,13 @@ object ExportConfigValidator {
             fps = fps,
             videoBitrate = videoBitrate,
             audioBitrate = audioBitrate,
+            subtitleText = subtitleText,
+            subtitleFontSize = subtitleFontSize,
+            subtitlePosition = subtitlePosition,
         )
     }
+
+    private const val MAX_SUBTITLE_CHARS = 2000
 
     /** Returns true when the raw input string carries a URI scheme such as `content` or `file`. */
     fun hasScheme(raw: String): Boolean =

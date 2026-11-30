@@ -49,7 +49,7 @@ class MediaEnginePlugin private constructor(
     override fun onMethodCall(call: MethodCall, result: Result) {
         try {
             when (call.method) {
-                M_CAPABILITIES -> result.success(CodecCapabilities.capabilitiesMap())
+                M_CAPABILITIES -> result.success(CodecCapabilities.capabilitiesMap(context))
                 M_INSPECT -> {
                     val uri = call.argument<String>("uri")
                         ?: throw IllegalArgumentException(

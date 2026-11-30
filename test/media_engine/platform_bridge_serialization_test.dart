@@ -10,6 +10,8 @@ void main() {
         'platform': 'android',
         'media3Version': '1.9.4',
         'deviceSdkInt': 35,
+        'glesVersion': '3.2',
+        'openglSupported': true,
         'codecs': {
           'videoEncoders': ['video/avc', 'video/hevc'],
           'videoDecoders': ['video/avc'],
@@ -29,6 +31,8 @@ void main() {
         'notes': ['H.264 available'],
       });
       expect(caps.media3Version, '1.9.4');
+      expect(caps.glesVersion, '3.2');
+      expect(caps.openglSupported, isTrue);
       expect(caps.h264Supported, isTrue);
       expect(caps.avc!.maxWidth, 4096);
       expect(caps.videoEncoders, contains('video/avc'));

@@ -362,6 +362,10 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           ),
         );
       },
+      onDuplicate: () => _timeline.duplicateSelected(),
+      onMoveEarlier: () => _timeline.moveSelectedBy(-500),
+      onMoveLater: () => _timeline.moveSelectedBy(500),
+      onMedia3: _openMedia3,
     );
     final controls = <Widget>[playback, timeline, toolbar];
 
@@ -417,6 +421,11 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
           (_ratio.index + 1) % _Ratio.values.length];
     });
   }
+
+  /// Opens the native Media3 media-engine proof-of-concept (inspect/trim/export
+  /// with real progress + output validation). Export still requires the
+  /// `EXPERIMENTAL_MEDIA3` build flag to be active.
+  void _openMedia3() => context.go(GoRoutes.mediaEngine);
 
   void _clearVideo() {
     _loadGeneration++;
@@ -1573,6 +1582,10 @@ class _EditorToolbar extends StatelessWidget {
     required this.onSyncSubtitle,
     required this.onVoiceVolume,
     required this.onRegenerateTts,
+    required this.onDuplicate,
+    required this.onMoveEarlier,
+    required this.onMoveLater,
+    required this.onMedia3,
   });
 
   final TimelineClip? selected;
@@ -1593,93 +1606,265 @@ class _EditorToolbar extends StatelessWidget {
   final VoidCallback onSyncSubtitle;
   final VoidCallback onVoiceVolume;
   final VoidCallback onRegenerateTts;
+  final VoidCallback onDuplicate;
+  final VoidCallback onMoveEarlier;
+  final VoidCallback onMoveLater;
+  final VoidCallback onMedia3;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final type = selected?.type;
+    final isMuted = selected != null && muted.contains(selected!.id);
+
+    final (title, accent) = switch (type) {
+      ClipType.video => ('Video clip', AppColors.electricBlueBright),
+      ClipType.subtitle => ('Subtitle clip', AppColors.aqua),
+      ClipType.voiceover => ('Voiceover clip', AppColors.violetBright),
+      ClipType.audio => ('Audio clip', AppColors.amber),
+      ClipType.text => ('Text clip', AppColors.pink),
+      _ => ('Timeline', AppColors.violetBright),
+    };
 
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 2, 10, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: AppColors.darkSurface.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.darkOutline.withValues(alpha: 0.5)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.darkSurface.withValues(alpha: 0.94),
+            AppColors.darkBackgroundAlt.withValues(alpha: 0.94),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.darkOutline.withValues(alpha: 0.55)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 6),
-            child: Text(
-              switch (type) {
-                ClipType.video => 'Video clip tools',
-                ClipType.subtitle => 'Subtitle tools',
-                ClipType.voiceover => 'Voiceover tools',
-                _ => 'Add media',
-              },
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
-                fontWeight: FontWeight.w700,
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: accent.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(_iconFor(type), size: 13, color: accent),
+                    const SizedBox(width: 5),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  selected == null
+                      ? 'Tap a clip on the timeline to edit it'
+                      : '${selected!.label} · ${_fmtMs(selected!.startMs)}–${_fmtMs(selected!.endMs)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              _ToolChip(
+                icon: Icons.memory_rounded,
+                label: 'Media3',
+                onPressed: onMedia3,
+                compact: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (selected == null)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _ToolChip(icon: Icons.perm_media_outlined, label: 'Media', onPressed: onMedia),
+                  _ToolChip(icon: Icons.record_voice_over_rounded, label: 'Voice / TTS', onPressed: onAddVoice),
+                  _ToolChip(icon: Icons.subtitles_outlined, label: 'Subtitles', onPressed: onAddSubtitles),
+                  _ToolChip(icon: Icons.music_note_rounded, label: 'Audio / BGM', onPressed: onAddBgm),
+                  _ToolChip(icon: Icons.aspect_ratio_rounded, label: 'Ratio', onPressed: onCycleRatio),
+                ],
+              ),
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  ...switch (type) {
+                    ClipType.video => [
+                      _ToolChip(icon: Icons.content_cut_rounded, label: 'Split', onPressed: onSplit),
+                      _ToolChip(icon: Icons.crop_rounded, label: 'Trim', onPressed: onTrim),
+                      _ToolChip(icon: Icons.speed_rounded, label: 'Speed', onPressed: onSpeed),
+                      _ToolChip(
+                        icon: isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                        label: isMuted ? 'Unmute' : 'Mute',
+                        onPressed: onToggleMute,
+                        active: isMuted,
+                      ),
+                      _ToolChip(icon: Icons.swap_horiz_rounded, label: 'Replace', onPressed: onReplace),
+                    ],
+                    ClipType.subtitle => [
+                      _ToolChip(icon: Icons.edit_outlined, label: 'Edit text', onPressed: onEditSubtitle),
+                      _ToolChip(icon: Icons.text_fields_rounded, label: 'Preset', onPressed: onSubtitlePreset),
+                      _ToolChip(icon: Icons.sync_rounded, label: 'Sync to voice', onPressed: onSyncSubtitle),
+                    ],
+                    ClipType.voiceover => [
+                      _ToolChip(icon: Icons.volume_up_rounded, label: 'Volume', onPressed: onVoiceVolume),
+                      _ToolChip(icon: Icons.speed_rounded, label: 'Speed', onPressed: onSpeed),
+                      _ToolChip(icon: Icons.replay_rounded, label: 'Regenerate TTS', onPressed: onRegenerateTts),
+                    ],
+                    ClipType.audio => [
+                      _ToolChip(
+                        icon: isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                        label: isMuted ? 'Unmute' : 'Mute',
+                        onPressed: onToggleMute,
+                        active: isMuted,
+                      ),
+                    ],
+                    _ => [
+                      _ToolChip(icon: Icons.edit_outlined, label: 'Edit', onPressed: onEditSubtitle),
+                    ],
+                  },
+                  const _ToolDivider(),
+                  _ToolChip(icon: Icons.keyboard_double_arrow_left_rounded, label: 'Earlier', onPressed: onMoveEarlier),
+                  _ToolChip(icon: Icons.keyboard_double_arrow_right_rounded, label: 'Later', onPressed: onMoveLater),
+                  _ToolChip(icon: Icons.copy_all_rounded, label: 'Duplicate', onPressed: onDuplicate),
+                  _ToolChip(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: onDelete, danger: true),
+                ],
               ),
             ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: switch (type) {
-                ClipType.video => [
-                  PsCompactTool(icon: Icons.content_cut_rounded, label: 'Split', onPressed: onSplit),
-                  PsCompactTool(icon: Icons.content_cut_rounded, label: 'Trim', onPressed: onTrim),
-                  PsCompactTool(icon: Icons.speed_rounded, label: 'Speed', onPressed: onSpeed),
-                  PsCompactTool(
-                    icon: muted.contains(selected?.id ?? '')
-                        ? Icons.volume_off_rounded
-                        : Icons.volume_up_rounded,
-                    label: muted.contains(selected?.id ?? '') ? 'Muted' : 'Volume',
-                    onPressed: onToggleMute,
-                  ),
-                  PsCompactTool(icon: Icons.swap_horiz_rounded, label: 'Replace', onPressed: onReplace),
-                  PsCompactTool(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: onDelete, active: true),
-                ],
-                ClipType.subtitle => [
-                  PsCompactTool(icon: Icons.edit_outlined, label: 'Edit text', onPressed: onEditSubtitle),
-                  PsCompactTool(icon: Icons.text_fields_rounded, label: 'Preset', onPressed: onSubtitlePreset),
-                  PsCompactTool(icon: Icons.sync_rounded, label: 'Sync to voice', onPressed: onSyncSubtitle),
-                  PsCompactTool(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: onDelete),
-                ],
-                ClipType.voiceover => [
-                  PsCompactTool(icon: Icons.volume_up_rounded, label: 'Volume', onPressed: onVoiceVolume),
-                  PsCompactTool(icon: Icons.speed_rounded, label: 'Speed', onPressed: onSpeed),
-                  PsCompactTool(icon: Icons.replay_rounded, label: 'Regenerate TTS', onPressed: onRegenerateTts),
-                  PsCompactTool(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: onDelete),
-                ],
-                ClipType.audio => [
-                  PsCompactTool(
-                    icon: muted.contains(selected?.id ?? '')
-                        ? Icons.volume_off_rounded
-                        : Icons.volume_up_rounded,
-                    label: muted.contains(selected?.id ?? '') ? 'Muted' : 'Volume',
-                    onPressed: onToggleMute,
-                  ),
-                  PsCompactTool(icon: Icons.delete_outline_rounded, label: 'Delete', onPressed: onDelete),
-                ],
-                _ => [
-                  PsCompactTool(icon: Icons.perm_media_outlined, label: 'Media', onPressed: onMedia),
-                  PsCompactTool(icon: Icons.record_voice_over_rounded, label: 'Voice / TTS', onPressed: onAddVoice),
-                  PsCompactTool(icon: Icons.subtitles_outlined, label: 'Subtitles', onPressed: onAddSubtitles),
-                  PsCompactTool(icon: Icons.music_note_rounded, label: 'Audio / BGM', onPressed: onAddBgm),
-                  PsCompactTool(icon: Icons.aspect_ratio_rounded, label: 'Canvas / Ratio', onPressed: onCycleRatio),
-                ],
-              },
-            ),
-          ),
         ],
       ),
     );
   }
+
+  static IconData _iconFor(ClipType? t) => switch (t) {
+    ClipType.video => Icons.movie_creation_outlined,
+    ClipType.subtitle => Icons.subtitles_outlined,
+    ClipType.voiceover => Icons.record_voice_over_rounded,
+    ClipType.audio => Icons.music_note_rounded,
+    ClipType.text => Icons.text_fields_rounded,
+    _ => Icons.tune_rounded,
+  };
+
+  static String _fmtMs(int ms) {
+    final s = ms ~/ 1000;
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+}
+
+/// Compact editor tool button with active/danger states.
+class _ToolChip extends StatelessWidget {
+  const _ToolChip({
+    required this.icon,
+    required this.label,
+    this.onPressed,
+    this.active = false,
+    this.danger = false,
+    this.compact = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool active;
+  final bool danger;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fill = danger
+        ? AppColors.danger.withValues(alpha: 0.16)
+        : active
+            ? AppColors.violet
+            : theme.colorScheme.surfaceContainerHighest;
+    final fg = (danger || active) ? Colors.white : theme.colorScheme.onSurface;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Opacity(
+        opacity: onPressed == null ? 0.45 : 1,
+        child: Material(
+          color: fill,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+              color: danger
+                  ? AppColors.danger.withValues(alpha: 0.55)
+                  : active
+                      ? AppColors.violetBright.withValues(alpha: 0.65)
+                      : Colors.transparent,
+            ),
+          ),
+          child: InkWell(
+            onTap: onPressed,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 10 : 12,
+                vertical: compact ? 6 : 9,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: compact ? 14 : 17, color: fg),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: compact ? 11 : 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: fg,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolDivider extends StatelessWidget {
+  const _ToolDivider();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 1,
+    height: 26,
+    margin: const EdgeInsets.only(right: 8),
+    color: AppColors.darkOutline.withValues(alpha: 0.6),
+  );
 }
 
 // ===========================================================================

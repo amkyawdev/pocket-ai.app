@@ -28,6 +28,9 @@ class MediaEngineUiState {
     this.history = const [],
     this.historyLoading = false,
     this.busy = false,
+    this.burnInText = '',
+    this.burnInFontSize = 48,
+    this.burnInPosition = 0,
   });
 
   final MediaEnginePhase phase;
@@ -47,7 +50,16 @@ class MediaEngineUiState {
   final bool historyLoading;
   final bool busy;
 
+  /// Optional subtitle burned into the export via a Media3 effect overlay
+  /// (OpenGL ES-composited). Empty = no burn-in.
+  final String burnInText;
+  final int burnInFontSize;
+
+  /// 0 = bottom, 1 = center, 2 = top.
+  final int burnInPosition;
+
   bool get exporting => phase == MediaEnginePhase.exporting;
+  bool get hasBurnIn => burnInText.trim().isNotEmpty;
 
   MediaEngineUiState copyWith({
     MediaEnginePhase? phase,
@@ -73,6 +85,9 @@ class MediaEngineUiState {
     List<RenderHistoryEntry>? history,
     bool? historyLoading,
     bool? busy,
+    String? burnInText,
+    int? burnInFontSize,
+    int? burnInPosition,
   }) => MediaEngineUiState(
     phase: phase ?? this.phase,
     capabilities: clearCapabilities ? null : (capabilities ?? this.capabilities),
@@ -90,6 +105,9 @@ class MediaEngineUiState {
     history: history ?? this.history,
     historyLoading: historyLoading ?? this.historyLoading,
     busy: busy ?? this.busy,
+    burnInText: burnInText ?? this.burnInText,
+    burnInFontSize: burnInFontSize ?? this.burnInFontSize,
+    burnInPosition: burnInPosition ?? this.burnInPosition,
   );
 }
 
@@ -167,6 +185,14 @@ class MediaEngineController extends StateNotifier<MediaEngineUiState> {
     state = state.copyWith(width: width, height: height);
   }
 
+  void updateBurnInText(String text) {
+    state = state.copyWith(burnInText: text);
+  }
+
+  void updateBurnInPosition(int position) {
+    state = state.copyWith(burnInPosition: position.clamp(0, 2));
+  }
+
   Future<void> export() async {
     if (state.exporting || !mounted) return;
     final input = state.inputUri;
@@ -182,6 +208,9 @@ class MediaEngineController extends StateNotifier<MediaEngineUiState> {
         width: state.width,
         height: state.height,
         fps: 30,
+        subtitleText: state.burnInText,
+        subtitleFontSize: state.burnInFontSize,
+        subtitlePosition: state.burnInPosition,
       );
     } catch (e) {
       state = state.copyWith(phase: MediaEnginePhase.ready, error: _friendlyMessage(e));

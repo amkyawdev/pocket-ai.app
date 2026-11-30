@@ -133,4 +133,32 @@ class ExportConfigValidatorTest {
         assertFalse(ExportConfigValidator.hasScheme("/x.mp4"))
         assertFalse(ExportConfigValidator.hasScheme(""))
     }
+
+    @Test
+    fun acceptsBurnInSubtitleWithDimensions() {
+        val args = validArgs() + ("width" to 720) + ("height" to 1280) + ("subtitleText" to "Hello")
+        val cfg = ExportConfigValidator.build(args)
+        assertEquals("Hello", cfg.subtitleText)
+        assertEquals(48, cfg.subtitleFontSize)
+        assertEquals(0, cfg.subtitlePosition)
+    }
+
+    @Test
+    fun rejectsBurnInSubtitleWithoutDimensions() {
+        val args = validArgs() + ("subtitleText" to "Hi")
+        val e = assertThrows(IllegalArgumentException::class.java) {
+            ExportConfigValidator.build(args)
+        }
+        assertTrue(e.message!!.startsWith("invalid_config"))
+    }
+
+    @Test
+    fun rejectsSubtitlePositionOutOfRange() {
+        val args = validArgs() + ("width" to 720) + ("height" to 1280) +
+            ("subtitleText" to "x") + ("subtitlePosition" to 3)
+        assertThrows(IllegalArgumentException::class.java) {
+            ExportConfigValidator.build(args)
+        }
+    }
+
 }

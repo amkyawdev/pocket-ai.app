@@ -207,4 +207,58 @@ void main() {
       expect(map['fps'], 30);
     });
   });
+
+  group('burn-in subtitle config', () {
+    test('rejects burn-in without explicit dimensions', () {
+      expect(
+        () => ExportConfig.create(
+          inputUri: 'file:///x.mp4',
+          outputPath: 'o.mp4',
+          subtitleText: 'Hi',
+        ),
+        throwsA(isA<MediaEngineException>()),
+      );
+    });
+
+    test('accepts burn-in with dimensions and includes it in the bridge map', () {
+      final c = ExportConfig.create(
+        inputUri: 'file:///x.mp4',
+        outputPath: 'o.mp4',
+        width: 720,
+        height: 1280,
+        subtitleText: 'Hello',
+        subtitleFontSize: 40,
+        subtitlePosition: 2,
+      );
+      expect(c.hasBurnInSubtitle, isTrue);
+      final m = c.toBridgeMap();
+      expect(m['subtitleText'], 'Hello');
+      expect(m['subtitleFontSize'], 40);
+      expect(m['subtitlePosition'], 2);
+    });
+
+    test('blank subtitle means no burn-in', () {
+      final c = ExportConfig.create(
+        inputUri: 'file:///x.mp4',
+        outputPath: 'o.mp4',
+        subtitleText: '   ',
+      );
+      expect(c.hasBurnInSubtitle, isFalse);
+    });
+
+    test('rejects an out-of-range subtitle position', () {
+      expect(
+        () => ExportConfig.create(
+          inputUri: 'file:///x.mp4',
+          outputPath: 'o.mp4',
+          width: 720,
+          height: 1280,
+          subtitleText: 'x',
+          subtitlePosition: 3,
+        ),
+        throwsA(isA<MediaEngineException>()),
+      );
+    });
+  });
+
 }

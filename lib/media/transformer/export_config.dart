@@ -14,6 +14,9 @@ class ExportConfig {
     required this.fps,
     required this.videoBitrate,
     required this.audioBitrate,
+    this.subtitleText,
+    this.subtitleFontSize = 48,
+    this.subtitlePosition = 0,
   });
 
   final String inputUri;
@@ -25,6 +28,16 @@ class ExportConfig {
   final int fps;
   final int videoBitrate;
   final int audioBitrate;
+
+  /// Optional text burned into the exported video via a Media3 effect overlay
+  /// (OpenGL ES-composited). Null/empty = no burn-in.
+  final String? subtitleText;
+  final int subtitleFontSize;
+
+  /// 0 = bottom, 1 = center, 2 = top.
+  final int subtitlePosition;
+
+  bool get hasBurnInSubtitle => subtitleText != null && subtitleText!.trim().isNotEmpty;
 
   bool get hasTrim => startMs > 0 || endMs > 0;
   bool get hasTargetSize => width > 0 && height > 0;
@@ -43,6 +56,9 @@ class ExportConfig {
     int fps = 30,
     int videoBitrate = 0,
     int audioBitrate = 0,
+    String? subtitleText,
+    int subtitleFontSize = 48,
+    int subtitlePosition = 0,
   }) {
     final trimmed = inputUri.trim();
     if (trimmed.isEmpty || !_hasScheme(trimmed)) {
@@ -99,6 +115,32 @@ class ExportConfig {
         'bitrates must be >= 0.',
       );
     }
+    final burnIn = subtitleText?.trim();
+    final effectiveSubtitle = (burnIn == null || burnIn.isEmpty) ? null : burnIn;
+    if (effectiveSubtitle != null && effectiveSubtitle.length > 2000) {
+      throw const MediaEngineException(
+        MediaEngineErrorCode.invalidConfig,
+        'Burn-in subtitle text must be at most 2000 characters.',
+      );
+    }
+    if (effectiveSubtitle != null && (width <= 0 || height <= 0)) {
+      throw const MediaEngineException(
+        MediaEngineErrorCode.invalidConfig,
+        'Burn-in subtitles require an explicit output width and height.',
+      );
+    }
+    if (subtitleFontSize < 8 || subtitleFontSize > 200) {
+      throw MediaEngineException(
+        MediaEngineErrorCode.invalidConfig,
+        'subtitleFontSize must be in [8, 200] (got $subtitleFontSize).',
+      );
+    }
+    if (subtitlePosition < 0 || subtitlePosition > 2) {
+      throw const MediaEngineException(
+        MediaEngineErrorCode.invalidConfig,
+        'subtitlePosition must be 0 (bottom), 1 (center) or 2 (top).',
+      );
+    }
     return ExportConfig._(
       inputUri: trimmed,
       outputPath: outputPath.trim(),
@@ -109,6 +151,9 @@ class ExportConfig {
       fps: fps,
       videoBitrate: videoBitrate,
       audioBitrate: audioBitrate,
+      subtitleText: effectiveSubtitle,
+      subtitleFontSize: subtitleFontSize,
+      subtitlePosition: subtitlePosition,
     );
   }
 
@@ -140,6 +185,9 @@ class ExportConfig {
     'fps': fps,
     'videoBitrate': videoBitrate,
     'audioBitrate': audioBitrate,
+    if (subtitleText != null) 'subtitleText': subtitleText,
+    'subtitleFontSize': subtitleFontSize,
+    'subtitlePosition': subtitlePosition,
   };
 
   /// Privacy-aware reference to the input: the file name only. Persisted to

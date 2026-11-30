@@ -84,6 +84,13 @@ class _MediaEngineScreenState extends ConsumerState<MediaEngineScreen> {
             enabled: !state.exporting,
             onSelected: controller.updateOutputSize,
           ),
+          _BurnInCard(
+            text: state.burnInText,
+            position: state.burnInPosition,
+            enabled: !state.exporting,
+            onText: controller.updateBurnInText,
+            onPosition: controller.updateBurnInPosition,
+          ),
           const SizedBox(height: 12),
           _ExecuteCard(
             state: state,
@@ -187,6 +194,11 @@ class _CapabilitiesCard extends StatelessWidget {
           _capRow('AAC encode', capabilities.aac?.available == true ? 'available' : 'missing', capabilities.aac?.available == true),
           _capRow('Video encoders', capabilities.videoEncoders.take(4).join(', '), capabilities.videoEncoders.isNotEmpty),
           _capRow('Max H.264 size', maxW <= 0 ? 'unknown' : '${maxW}x$maxH', maxW > 0),
+          _capRow(
+            'OpenGL ES',
+            capabilities.openglSupported ? 'ES ${capabilities.glesVersion}' : 'unavailable',
+            capabilities.openglSupported,
+          ),
         ],
       ),
     );
@@ -392,6 +404,74 @@ class _ResolutionCard extends StatelessWidget {
       ));
     }
     return result;
+  }
+}
+
+class _BurnInCard extends StatelessWidget {
+  const _BurnInCard({
+    required this.text,
+    required this.position,
+    required this.enabled,
+    required this.onText,
+    required this.onPosition,
+  });
+
+  final String text;
+  final int position;
+  final bool enabled;
+  final ValueChanged<String> onText;
+  final ValueChanged<int> onPosition;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const labels = ['Bottom', 'Center', 'Top'];
+    return PsGlassCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.subtitles_rounded, size: 18),
+              const SizedBox(width: 8),
+              Text('Burn-in subtitle', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+              const Spacer(),
+              const Text('Media3 + OpenGL ES', style: TextStyle(fontSize: 10.5, color: AppColors.aqua, fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Rendered through the Media3 effect pipeline (OpenGL ES) and encoded into the MP4, not just a preview overlay.',
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            initialValue: text,
+            enabled: enabled,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              hintText: 'Optional subtitle text to burn into the video',
+              border: OutlineInputBorder(),
+              isDense: true,
+            ),
+            onChanged: onText,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                ChoiceChip(
+                  label: Text(labels[i]),
+                  selected: position == i,
+                  onSelected: enabled ? (_) => onPosition(i) : null,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 

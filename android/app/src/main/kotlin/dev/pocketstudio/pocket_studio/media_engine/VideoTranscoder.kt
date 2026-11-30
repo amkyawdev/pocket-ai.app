@@ -1,11 +1,22 @@
 package dev.pocketstudio.pocket_studio.media_engine
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.media.MediaMetadataRetriever
 import android.os.Handler
 import android.os.Looper
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.Effects
@@ -124,15 +135,68 @@ class VideoTranscoder(private val context: Context) {
             mediaItem = mediaItem.setClippingConfiguration(clipping.build())
         }
         val edited = EditedMediaItem.Builder(mediaItem.build())
+        val videoEffects = mutableListOf<Effect>()
         if (config.width > 0 && config.height > 0) {
-            val presentation = Presentation.createForWidthAndHeight(
-                config.width,
-                config.height,
-                Presentation.LAYOUT_SCALE_TO_FIT,
+            videoEffects.add(
+                Presentation.createForWidthAndHeight(
+                    config.width,
+                    config.height,
+                    Presentation.LAYOUT_SCALE_TO_FIT,
+                ),
             )
-            edited.setEffects(Effects(emptyList(), listOf(presentation)))
+        }
+        // Burned-in subtitle overlay. media3-effect composites this bitmap with
+        // OpenGL ES during the Transformer export (not a preview-only overlay).
+        buildSubtitleOverlay(config)?.let {
+            videoEffects.add(OverlayEffect(listOf(it)))
+        }
+        if (videoEffects.isNotEmpty()) {
+            edited.setEffects(Effects(emptyList(), videoEffects))
         }
         return edited.build()
+    }
+
+    /**
+     * Rasterises the subtitle text into a full-frame ARGB bitmap and wraps it in
+     * a Media3 [BitmapOverlay] (an OpenGL ES-backed [Effect]) so the subtitle is
+     * actually encoded into the exported video.
+     */
+    private fun buildSubtitleOverlay(
+        config: ExportConfigValidator.ExportConfig,
+    ): BitmapOverlay? {
+        val text = config.subtitleText ?: return null
+        if (config.width <= 0 || config.height <= 0) return null
+        return runCatching {
+            val bitmap = Bitmap.createBitmap(
+                config.width,
+                config.height,
+                Bitmap.Config.ARGB_8888,
+            )
+            val canvas = Canvas(bitmap)
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = config.subtitleFontSize.toFloat()
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                setShadowLayer(8f, 0f, 2f, Color.BLACK)
+                textAlign = Paint.Align.CENTER
+            }
+            val maxWidth = (config.width * 0.86f).toInt().coerceAtLeast(1)
+            val layout = StaticLayout.Builder
+                .obtain(text, 0, text.length, paint, maxWidth)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setIncludePad(false)
+                .build()
+            val y = when (config.subtitlePosition) {
+                1 -> (config.height - layout.height) / 2f
+                2 -> config.height * 0.10f
+                else -> config.height - layout.height - config.height * 0.08f
+            }
+            canvas.save()
+            canvas.translate(config.width / 2f, y)
+            layout.draw(canvas)
+            canvas.restore()
+            BitmapOverlay.createStaticBitmapOverlay(bitmap)
+        }.getOrNull()
     }
 
     /**

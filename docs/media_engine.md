@@ -164,3 +164,24 @@ flutter test
 Covered by unit tests: trim argument validation, URI handling/normalisation,
 export-config validation, bridge payload (de)serialisation, controller state
 transitions, and render-history persistence.
+## MediaCodec + OpenGL ES (added)
+
+- **MediaCodec** remains capability-inspection only (`CodecCapabilities`):
+  encoder/decoder MIME lists, AVC/AAC availability, max resolutions.
+- **OpenGL ES**: `GlCapabilities` reports the device GLES level
+  (`ActivityManager.deviceConfigurationInfo.reqGlEsVersion`) via
+  `getCapabilities` (`glesVersion`, `openglSupported`). Media3's effect pipeline
+  composites frames with OpenGL ES.
+- **Burned-in subtitles (real export overlay)**: `VideoTranscoder` rasterises
+  subtitle text to a full-frame ARGB bitmap and applies it through
+  `BitmapOverlay` + `OverlayEffect` (media3-effect, OpenGL ES-backed), so the
+  subtitle is **encoded into the MP4** — not a preview-only overlay.
+  - New export args: `subtitleText` (optional, ≤2000 chars),
+    `subtitleFontSize` (8–200, default 48), `subtitlePosition`
+    (0 bottom / 1 center / 2 top). Burn-in requires explicit `width`/`height`.
+  - The Media Engine screen exposes a "Burn-in subtitle" card and shows the
+    OpenGL ES level in device capabilities.
+  - **Not device-verified yet** (no device here): overlay placement/quality and
+    hardware GL compositing must be checked on a real device.
+- Hand-written GLSL effects (custom shaders) are **not** implemented; Media3's
+  built-in effect/overlay pipeline is used instead of a duplicate GL engine.

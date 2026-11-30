@@ -87,7 +87,7 @@ pocket-studio/
 | `media/playback` | Playback integration | `video_player` plugin usage | Planned |
 | `media/transformer` | Media3 Transformer export | `android/.../media_engine/VideoTranscoder.kt` | **Partial Kotlin exists** (inside Flutter app module) |
 | `media/codec` | MediaCodec inspection | `android/.../media_engine/CodecCapabilities.kt` | **Partial Kotlin exists** |
-| `media/opengl` | OpenGL ES overlays/effects | **Missing** | Planned |
+| `media/opengl` | OpenGL ES overlays/effects | `GlCapabilities.kt` + media3-effect `BitmapOverlay`/`OverlayEffect` (OpenGL ES-backed burn-in) | **Partial** |
 | `media/effects` | Video effects | FFmpeg filter effects (`ffmpeg_command_builder.dart`) | Planned |
 | `media/audio-processing` | Audio ops | FFmpeg audio filters, TTS | Planned |
 | `media/subtitle-engine` | SRT parse/timing/layout/render | `lib/data/subtitles/srt_parser.dart`, `lib/services/hf/translation_chunker.dart` | Planned |

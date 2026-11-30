@@ -90,6 +90,8 @@ class MediaEngineCapabilities {
     required this.platform,
     required this.media3Version,
     required this.deviceSdkInt,
+    this.glesVersion = 'unknown',
+    this.openglSupported = false,
     required this.videoEncoders,
     required this.videoDecoders,
     required this.audioEncoders,
@@ -102,6 +104,8 @@ class MediaEngineCapabilities {
   final String platform;
   final String media3Version;
   final int deviceSdkInt;
+  final String glesVersion;
+  final bool openglSupported;
   final List<String> videoEncoders;
   final List<String> videoDecoders;
   final List<String> audioEncoders;
@@ -120,6 +124,8 @@ class MediaEngineCapabilities {
       platform: m['platform'] as String? ?? 'android',
       media3Version: m['media3Version'] as String? ?? 'unknown',
       deviceSdkInt: (m['deviceSdkInt'] as num?)?.toInt() ?? 0,
+      glesVersion: m['glesVersion'] as String? ?? 'unknown',
+      openglSupported: m['openglSupported'] == true,
       videoEncoders: _strList(codecs['videoEncoders']),
       videoDecoders: _strList(codecs['videoDecoders']),
       audioEncoders: _strList(codecs['audioEncoders']),
