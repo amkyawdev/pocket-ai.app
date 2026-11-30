@@ -108,6 +108,7 @@ class _LanguageSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsStoreProvider);
+    final locale = ref.watch(localeProvider);
     final theme = Theme.of(context);
     const languages = <String, String>{
       'en': 'English',
@@ -162,10 +163,44 @@ class _LanguageSection extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.translate_rounded, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Interface language',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Flexible(
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    isExpanded: true,
+                    value: locale?.languageCode ?? 'system',
+                    items: const [
+                      DropdownMenuItem(value: 'system', child: Text('System')),
+                      DropdownMenuItem(value: 'en', child: Text('English')),
+                      DropdownMenuItem(value: 'my', child: Text('မြန်မာ')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) ref.read(localeProvider.notifier).set(v);
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 8),
           Text(
-            'Sets the default language for recap scripts and subtitles. Full '
-            'in-app UI localization is planned.',
+            'Sets the default language for recap scripts and subtitles. The '
+            'interface language switches Material/localisation locale at runtime '
+            '(full app-string translation is incremental).',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
             ),

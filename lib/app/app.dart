@@ -13,6 +13,7 @@ class PocketStudioApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final locale = ref.watch(localeProvider);
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
@@ -21,6 +22,7 @@ class PocketStudioApp extends ConsumerWidget {
       theme: buildPsTheme(dark: false),
       darkTheme: buildPsTheme(dark: true),
       themeMode: themeMode,
+      locale: locale,
       routerConfig: router,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,

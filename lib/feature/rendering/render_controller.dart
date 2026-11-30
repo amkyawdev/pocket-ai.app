@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pocket_studio/core/filesystem/file_locations.dart';
+import 'package:pocket_studio/feature/history/render_history_repository.dart';
 import 'package:pocket_studio/media/render-engine/render_service.dart' as svc;
 import 'package:pocket_studio/media/render-engine/ffmpeg_command_builder.dart';
 import 'package:pocket_studio/domain/project/project.dart';
@@ -65,12 +66,15 @@ class RenderController extends StateNotifier<RenderState> {
   RenderController({
     required svc.RenderService renderService,
     required FileLocations locations,
+    RenderHistoryRepository? history,
   }) : _render = renderService,
        _locations = locations,
+       _history = history,
        super(const RenderState());
 
   final svc.RenderService _render;
   final FileLocations _locations;
+  final RenderHistoryRepository? _history;
   svc.RenderController? _active;
   MovieRecapProject? _editorProject;
 
@@ -140,6 +144,22 @@ class RenderController extends StateNotifier<RenderState> {
       clearOutput: true,
     );
 
+    // Durable render-history record (also covers the FFmpeg export path).
+    final historyJobId = 'ff_${DateTime.now().millisecondsSinceEpoch}';
+    await _history?.record(
+      RenderHistoryEntry(
+        jobId: historyJobId,
+        inputRef: _inputRef(project.source),
+        config: {
+          'engine': 'ffmpeg',
+          'preset': state.preset.toJson(),
+          'trimStartMs': _editorProject?.trimStartMs ?? 0,
+          'trimEndMs': _editorProject?.trimEndMs ?? 0,
+        },
+        createdAt: DateTime.now(),
+      ),
+    );
+
     try {
       final subtitlePath = state.preset.subtitleBurnIn
           ? await _writeBurnInSubtitles()
@@ -168,12 +188,21 @@ class RenderController extends StateNotifier<RenderState> {
           error: event.error ??
               (event.status == RenderStatus.error ? 'Render failed.' : null),
         );
-        if (event.status != RenderStatus.running) break;
+        if (event.status != RenderStatus.running) {
+          await _recordHistoryTerminal(historyJobId, event);
+          break;
+        }
       }
       if (mounted && state.phase == RenderPhase.running) {
         state = state.copyWith(
           phase: RenderPhase.error,
           error: 'Render ended without a completion event.',
+        );
+        await _history?.updateStatus(
+          jobId: historyJobId,
+          status: RenderHistoryEntry.statusError,
+          error: 'Render ended without a completion event.',
+          finishedAt: DateTime.now(),
         );
       }
     } catch (error) {
@@ -183,9 +212,43 @@ class RenderController extends StateNotifier<RenderState> {
           error: 'Render failed: $error',
         );
       }
+      await _history?.updateStatus(
+        jobId: historyJobId,
+        status: RenderHistoryEntry.statusError,
+        error: 'Render failed: $error',
+        finishedAt: DateTime.now(),
+      );
     } finally {
       _active = null;
     }
+  }
+
+  Future<void> _recordHistoryTerminal(
+    String jobId,
+    svc.RenderEvent event,
+  ) async {
+    final status = switch (event.status) {
+      RenderStatus.done => RenderHistoryEntry.statusDone,
+      RenderStatus.cancelled => RenderHistoryEntry.statusCancelled,
+      _ => RenderHistoryEntry.statusError,
+    };
+    await _history?.updateStatus(
+      jobId: jobId,
+      status: status,
+      progress: event.progress.clamp(0, 1),
+      outputPath: event.outputPath,
+      error: event.error,
+      finishedAt: DateTime.now(),
+    );
+  }
+
+  static String _inputRef(String? source) {
+    if (source == null || source.isEmpty) return 'media';
+    final parts = source
+        .split(RegExp(r'[/\\]'))
+        .where((s) => s.isNotEmpty)
+        .toList();
+    return parts.isEmpty ? 'media' : parts.last;
   }
 
   /// Writes the editor's script subtitles to a temp .srt so the FFmpeg renderer

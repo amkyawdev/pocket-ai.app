@@ -21,6 +21,7 @@ import 'package:pocket_studio/feature/editor/recap/movie_video_import_screen.dar
 import 'package:pocket_studio/feature/subtitles/subtitle_studio_screen.dart';
 import 'package:pocket_studio/feature/audio/voice_audio_screen.dart';
 import 'package:pocket_studio/feature/editor/editor_screen.dart';
+import 'package:pocket_studio/feature/images/image_editor_screen.dart';
 import 'package:pocket_studio/feature/subtitles/hf/hf_screen.dart';
 import 'package:pocket_studio/feature/rendering/media_engine/media_engine_screen.dart';
 import 'package:pocket_studio/feature/editor/recap_generator/generate_recap_screen.dart';
@@ -51,6 +52,7 @@ abstract class GoRoutes {
   static const movieAutoEngine = '/app/movie-autoengine';
 
   static const editor = '/app/editor';
+  static const images = '/app/images';
   static const render = '/app/render';
   static const mediaEngine = '/app/media-engine';
   static const hf = '/app/hf';
@@ -152,6 +154,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: GoRoutes.editor,
             builder: (context, state) => const EditorScreen(),
+          ),
+          GoRoute(
+            path: GoRoutes.images,
+            builder: (context, state) => const ImageEditorScreen(),
           ),
           GoRoute(
             path: GoRoutes.render,

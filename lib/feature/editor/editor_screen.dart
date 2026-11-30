@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -60,6 +61,8 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
   Offset _overlayOffset = const Offset(0.12, 0.76);
   double _overlayScale = 1.0;
   _SubtitleStyleConfig _subtitleStyle = const _SubtitleStyleConfig();
+  Timer? _overlaySaveTimer;
+  String _overlayKey = 'default';
 
   VideoPlayerController? _video;
   bool _initializing = false;
@@ -85,6 +88,9 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _loadCurrentProjectVideo();
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _loadOverlay();
+    });
   }
 
   void _onTimeline() {
@@ -101,6 +107,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
 
   @override
   void dispose() {
+    _overlaySaveTimer?.cancel();
     _loadGeneration++;
     _timeline.removeListener(_onTimeline);
     if (_ownsTimeline) _timeline.dispose();
@@ -592,6 +599,55 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     );
   }
 
+  Future<void> _loadOverlay() async {
+    final key =
+        ref.read(movieRecapControllerProvider).current?.id ?? 'default';
+    _overlayKey = key;
+    try {
+      final data = await ref.read(subtitleOverlayRepositoryProvider).load(key);
+      if (data == null || !mounted) return;
+      setState(() {
+        _overlayEnabled = data['enabled'] as bool? ?? true;
+        _overlayOffset = Offset(
+          (data['offsetX'] as num?)?.toDouble() ?? 0.12,
+          (data['offsetY'] as num?)?.toDouble() ?? 0.76,
+        );
+        _overlayScale = (data['scale'] as num?)?.toDouble() ?? 1.0;
+        _subtitleStyle = _SubtitleStyleConfig(
+          fontFamily: data['fontFamily'] as String? ?? 'Sans',
+          fontSize: (data['fontSize'] as num?)?.toDouble() ?? 15,
+          bold: data['bold'] as bool? ?? true,
+          italic: data['italic'] as bool? ?? false,
+          color: Color((data['colorValue'] as num?)?.toInt() ?? 0xFFFFFFFF),
+          background: data['background'] as bool? ?? true,
+          alignment: (data['alignment'] as num?)?.toInt() ?? 1,
+        );
+      });
+    } catch (_) {
+      // Corrupt/missing overlay state should never break the editor.
+    }
+  }
+
+  void _persistOverlay() {
+    _overlaySaveTimer?.cancel();
+    _overlaySaveTimer = Timer(const Duration(milliseconds: 400), () {
+      final data = <String, dynamic>{
+        'enabled': _overlayEnabled,
+        'offsetX': _overlayOffset.dx,
+        'offsetY': _overlayOffset.dy,
+        'scale': _overlayScale,
+        'fontFamily': _subtitleStyle.fontFamily,
+        'fontSize': _subtitleStyle.fontSize,
+        'bold': _subtitleStyle.bold,
+        'italic': _subtitleStyle.italic,
+        'colorValue': _subtitleStyle.color.toARGB32(),
+        'background': _subtitleStyle.background,
+        'alignment': _subtitleStyle.alignment,
+      };
+      ref.read(subtitleOverlayRepositoryProvider).save(_overlayKey, data);
+    });
+  }
+
   Future<void> _openSubtitleStyleSheet() async {
     final result = await showModalBottomSheet<_SubtitleStyleConfig>(
       context: context,
@@ -602,6 +658,7 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
     );
     if (result != null && mounted) {
       setState(() => _subtitleStyle = result);
+      _persistOverlay();
     }
   }
 
@@ -794,16 +851,24 @@ class _EditorScreenState extends ConsumerState<EditorScreen> {
                 offset: _overlayOffset,
                 scale: _overlayScale,
                 style: _subtitleStyle,
-                onMove: (o) => setState(() => _overlayOffset = o),
-                onScale: (s) => setState(() => _overlayScale = s),
+                onMove: (o) {
+                  setState(() => _overlayOffset = o);
+                  _persistOverlay();
+                },
+                onScale: (s) {
+                  setState(() => _overlayScale = s);
+                  _persistOverlay();
+                },
               ),
             Positioned(
               top: 8,
               right: 8,
               child: _OverlayToggle(
                 enabled: _overlayEnabled,
-                onTap: () =>
-                    setState(() => _overlayEnabled = !_overlayEnabled),
+                onTap: () {
+                  setState(() => _overlayEnabled = !_overlayEnabled);
+                  _persistOverlay();
+                },
               ),
             ),
           ],

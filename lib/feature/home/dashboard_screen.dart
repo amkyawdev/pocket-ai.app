@@ -151,6 +151,7 @@ class _QuickTools extends StatelessWidget {
     const tools = [
       (Icons.auto_awesome_rounded, 'Auto Recap', GoRoutes.recap),
       (Icons.movie_creation_outlined, 'Editing Studio', GoRoutes.editor),
+      (Icons.image_outlined, 'Image Editor', GoRoutes.images),
       (Icons.architecture_rounded, 'Media Engine', GoRoutes.mediaEngine),
       (Icons.hub_outlined, 'HF AI Models', GoRoutes.hf),
       (Icons.key_outlined, 'API Keys & Models', GoRoutes.apiKeys),

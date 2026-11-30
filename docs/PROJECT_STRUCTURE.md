@@ -166,7 +166,7 @@ lib/
 | Target | Why absent | Status |
 | --- | --- | --- |
 | `core/permissions` | No runtime-permission code yet | Planned |
-| `feature/images` | No image import/editing implementation | Planned |
+| `feature/images` | Image import/edit (filters, brightness/contrast/saturation, rotate, save PNG) | **Implemented** |
 | `feature/player` | Playback is embedded in `feature/editor` (video_player) | Planned (refactor) |
 | `media/opengl` | No OpenGL ES overlay/effect pipeline yet | Planned |
 | `media/codec` (Dart) | MediaCodec is Kotlin-only (`android/.../media_engine/CodecCapabilities.kt`) | Kotlin exists |

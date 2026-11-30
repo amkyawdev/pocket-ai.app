@@ -8,6 +8,7 @@ class SettingsStore {
 
   static const _themeMode = 'settings.themeMode'; // system | light | dark
   static const _appLanguage = 'settings.appLanguage';
+  static const _locale = 'settings.locale'; // system | en | my
   static const _autoSystemPrompt = 'settings.autoSystemPrompt';
   static const _systemPromptCustom = 'settings.systemPromptCustom';
   static const _recapSkillScript = 'settings.recapSkillScript';
@@ -20,6 +21,10 @@ class SettingsStore {
   String get appLanguage => _prefs.getString(_appLanguage) ?? 'en';
   Future<void> setAppLanguage(String value) =>
       _prefs.setString(_appLanguage, value);
+
+  /// Interface locale: `system`, `en` or `my`.
+  String get locale => _prefs.getString(_locale) ?? 'system';
+  Future<void> setLocale(String value) => _prefs.setString(_locale, value);
 
   bool get autoSystemPrompt => _prefs.getBool(_autoSystemPrompt) ?? true;
   Future<void> setAutoSystemPrompt(bool value) =>

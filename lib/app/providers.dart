@@ -33,6 +33,7 @@ import 'package:pocket_studio/media/transformer/media_engine_channel.dart';
 import 'package:pocket_studio/domain/usecases/recap_service.dart';
 import 'package:pocket_studio/media/render-engine/ffmpeg_render_service.dart';
 import 'package:pocket_studio/media/render-engine/render_service.dart' hide RenderController;
+import 'package:pocket_studio/media/subtitle-engine/subtitle_overlay_repository.dart';
 import 'package:pocket_studio/media/subtitle-engine/translation_service.dart';
 import 'package:pocket_studio/media/audio-processing/elevenlabs_tts.dart';
 import 'package:pocket_studio/domain/project/project.dart';
@@ -175,6 +176,11 @@ final renderHistoryRepositoryProvider = Provider<RenderHistoryRepository>(
   (ref) => RenderHistoryRepository(ref.watch(jsonStoreProvider)),
 );
 
+/// Durable subtitle overlay/style storage (per project).
+final subtitleOverlayRepositoryProvider = Provider<SubtitleOverlayRepository>(
+  (ref) => SubtitleOverlayRepository(ref.watch(jsonStoreProvider)),
+);
+
 final mediaEngineControllerProvider =
     StateNotifierProvider.autoDispose<MediaEngineController, MediaEngineUiState>(
       (ref) => MediaEngineController(
@@ -258,6 +264,7 @@ final renderControllerProvider =
       (ref) => RenderController(
         renderService: ref.watch(renderServiceProvider),
         locations: ref.watch(locationsProvider),
+        history: ref.watch(renderHistoryRepositoryProvider),
       ),
     );
 
@@ -419,6 +426,29 @@ class ThemeModeController extends StateNotifier<ThemeMode> {
 
 final themeModeProvider = StateNotifierProvider<ThemeModeController, ThemeMode>(
   (ref) => ThemeModeController(ref.watch(settingsStoreProvider)),
+);
+
+/// Interface locale (`system`, `en`, `my`), persisted. Drives `MaterialApp.locale`
+/// so the app can switch between English and Myanmar at runtime.
+class LocaleController extends StateNotifier<Locale?> {
+  LocaleController(this._settings) : super(_resolve(_settings.locale));
+
+  final SettingsStore _settings;
+
+  void set(String code) {
+    _settings.setLocale(code);
+    state = _resolve(code);
+  }
+
+  static Locale? _resolve(String code) => switch (code) {
+    'en' => const Locale('en'),
+    'my' => const Locale('my'),
+    _ => null,
+  };
+}
+
+final localeProvider = StateNotifierProvider<LocaleController, Locale?>(
+  (ref) => LocaleController(ref.watch(settingsStoreProvider)),
 );
 
 /// Editor session: created when a recap script is opened for manual editing.
